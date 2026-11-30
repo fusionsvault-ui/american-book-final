@@ -83,8 +83,11 @@ export const Contact: React.FC = () => {
                     </div>
                     <div>
                       <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Toll-Free Phone</p>
-                      <a href="tel:+18005550199" className="font-serif font-bold text-sm md:text-base text-white hover:text-gold transition-colors">
-                        +1 (800) 555-0199
+                      <a
+                        href={`tel:${(cms.phone_number || cms.hero_phone || "+1 (800) 555-0199").replace(/\s/g, "")}`}
+                        className="font-serif font-bold text-sm md:text-base text-white hover:text-gold transition-colors"
+                      >
+                        {cms.phone_number || cms.hero_phone || "+1 (800) 555-0199"}
                       </a>
                     </div>
                   </div>
@@ -96,8 +99,11 @@ export const Contact: React.FC = () => {
                     </div>
                     <div>
                       <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Consulting Inquiries</p>
-                      <a href="mailto:info@beyondbookpublishing.com" className="font-semibold text-sm md:text-base text-white hover:text-gold transition-colors">
-                        info@beyondbookpublishing.com
+                      <a
+                        href={`mailto:${cms.contact_email || "info@beyondbookpublishing.com"}`}
+                        className="font-semibold text-sm md:text-base text-white hover:text-gold transition-colors"
+                      >
+                        {cms.contact_email || "info@beyondbookpublishing.com"}
                       </a>
                     </div>
                   </div>
@@ -109,7 +115,9 @@ export const Contact: React.FC = () => {
                     </div>
                     <div>
                       <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Working Hours</p>
-                      <p className="text-sm text-gray-250 font-medium">Monday - Friday: 9:00 AM - 6:00 PM EST</p>
+                      <p className="text-sm text-gray-250 font-medium">
+                        {cms.working_hours || "Monday - Friday: 9:00 AM - 6:00 PM EST"}
+                      </p>
                       <p className="text-xs text-gold font-bold italic mt-0.5">Author hotlines remain active on weekends</p>
                     </div>
                   </div>
@@ -121,7 +129,9 @@ export const Contact: React.FC = () => {
                     </div>
                     <div>
                       <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Headquarters Location</p>
-                      <p className="text-sm text-gray-250 font-medium">Beyond Book Publishing Suite, Manhattan, NY, USA</p>
+                      <p className="text-sm text-gray-250 font-medium">
+                        {cms.office_address || "Beyond Book Publishing Suite, Manhattan, NY, USA"}
+                      </p>
                     </div>
                   </div>
                 </div>

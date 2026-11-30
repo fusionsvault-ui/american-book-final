@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { MessageCircle, X, Send, Phone } from "lucide-react";
 import { submitLead } from "../lib/leads";
+import { useCMS } from "./CMSContext";
 
 export const FloatingCTA: React.FC = () => {
+  const { data: cms } = useCMS();
   const [visible, setVisible] = useState(false);
   const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
@@ -128,10 +130,10 @@ export const FloatingCTA: React.FC = () => {
               <div className="mt-4 pt-4 border-t border-gray-100 flex items-center justify-center gap-2 text-sm text-gray-500">
                 <Phone className="w-3.5 h-3.5 text-gold" />
                 <a
-                  href="tel:+18005550199"
+                  href={`tel:${(cms.phone_number || cms.hero_phone || "+1 (800) 555-0199").replace(/\s/g, "")}`}
                   className="font-semibold hover:text-gold transition-colors"
                 >
-                  +1 (800) 555-0199
+                  {cms.phone_number || cms.hero_phone || "+1 (800) 555-0199"}
                 </a>
               </div>
             </div>

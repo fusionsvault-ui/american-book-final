@@ -128,7 +128,7 @@ type AdminTab =
   | "tools";
 
 export const AdminDashboard: React.FC = () => {
-  const { data: cms, saveData, refresh, resetToDefaults, dbConnected, syncStatus } = useCMS();
+  const { data: cms, saveData, refresh, clearCache, resetToDefaults, dbConnected, syncStatus } = useCMS();
 
   // ================= AUTHENTICATION STATE =================
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
@@ -141,6 +141,29 @@ export const AdminDashboard: React.FC = () => {
   const [rememberMe, setRememberMe] = useState(true);
   const [loginError, setLoginError] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
+
+  // Cache clearing state
+  const [isClearingCache, setIsClearingCache] = useState(false);
+  const [cacheToast, setCacheToast] = useState("");
+
+  const handleClearCache = async () => {
+    setIsClearingCache(true);
+    try {
+      const ok = await clearCache();
+      if (ok) {
+        setCacheToast("⚡ Cache purged! Latest CMS & Firestore changes are now 100% live on all devices.");
+        setTimeout(() => setCacheToast(""), 5000);
+      } else {
+        setCacheToast("⚠️ Cache purge completed with local sync.");
+        setTimeout(() => setCacheToast(""), 4000);
+      }
+    } catch (e) {
+      setCacheToast("Network error while purging cache.");
+      setTimeout(() => setCacheToast(""), 4000);
+    } finally {
+      setIsClearingCache(false);
+    }
+  };
 
   // Tab State
   const [activeTab, setActiveTab] = useState<AdminTab>("dashboard");
@@ -1595,8 +1618,18 @@ export const AdminDashboard: React.FC = () => {
           )}
 
           <button
+            onClick={handleClearCache}
+            disabled={isClearingCache}
+            className="bg-emerald-700 hover:bg-emerald-600 text-white font-bold px-3 py-1 rounded flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm text-xs"
+            title="Purge browser and server cache to force instant live update across all devices"
+          >
+            <Sparkles className={`w-3.5 h-3.5 text-yellow-300 ${isClearingCache ? "animate-spin" : ""}`} />
+            <span>{isClearingCache ? "Clearing..." : "Clear Cache & Sync"}</span>
+          </button>
+
+          <button
             onClick={() => handleSaveAll()}
-            className="bg-gold hover:bg-yellow-400 text-navy font-bold px-3 py-1 rounded flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+            className="bg-gold hover:bg-yellow-400 text-navy font-bold px-3 py-1 rounded flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm text-xs"
           >
             <Save className="w-3.5 h-3.5" />
             <span>Save Changes</span>
@@ -1612,6 +1645,22 @@ export const AdminDashboard: React.FC = () => {
           </button>
         </div>
       </header>
+
+      {/* Cache purge notification banner */}
+      {cacheToast && (
+        <div className="bg-emerald-500 text-white px-4 py-2.5 text-xs font-bold flex items-center justify-between shadow-md animate-fade-in">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-yellow-200" />
+            <span>{cacheToast}</span>
+          </div>
+          <button
+            onClick={() => setCacheToast("")}
+            className="text-white hover:text-yellow-200 p-0.5 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* ================= MAIN CUSTOM DASHBOARD TWO-COLUMN WRAPPER ================= */}
       <div className="flex-1 flex flex-col md:flex-row">

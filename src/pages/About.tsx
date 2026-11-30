@@ -4,193 +4,132 @@ import { useCMS } from "../components/CMSContext";
 import { Layout } from "../components/Layout";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { QuoteModal } from "../components/QuoteModal";
-import { TEAM_MEMBERS, WHY_CHOOSE_US_STATS } from "../data/websiteData";
-import { 
-  Award, 
-  Star, 
-  ShieldCheck, 
-  CheckCircle2, 
-  XCircle, 
-  BookOpen, 
-  Feather, 
-  TrendingUp, 
-  Globe2, 
-  Phone, 
-  Sparkles,
+import {
+  ShieldCheck,
+  CheckCircle2,
+  Phone,
   ArrowRight,
-  Clock,
-  HeartHandshake
+  FileCheck2,
+  Users,
+  BookOpen,
+  Layers,
 } from "lucide-react";
 
 export const About: React.FC = () => {
   const { data: cms } = useCMS();
   const [modalOpen, setModalOpen] = useState(false);
 
-  const awards = [
-    { year: "2024", award: "Top Independent Publishing House", org: "American Author Society" },
-    { year: "2023", award: "Best Indie Publishing Service", org: "Publishers Weekly" },
-    { year: "2022", award: "Top Ghostwriting Company", org: "Clutch.co" },
-    { year: "2021", award: "Author Satisfaction Award", org: "Self-Publishing Review" },
-    { year: "2020", award: "Excellence in Book Design", org: "Independent Book Awards" },
-  ];
+  const phoneDisplay = cms.phone_number || cms.hero_phone || "+1 (800) 555-0199";
+  const phoneHref = `tel:${phoneDisplay.replace(/\s/g, "")}`;
 
-  const milestones = [
-    {
-      year: "2014",
-      title: "Founded in New York",
-      desc: "Created by published authors tired of seeing talented writers surrender their copyrights and 85% of royalties to legacy gatekeepers."
-    },
-    {
-      year: "2017",
-      title: "Ghostwriting Guild Formed",
-      desc: "Assembled a nationwide collective of vetted master ghostwriters with credits across NYT, WSJ, and USA Today bestsellers."
-    },
-    {
-      year: "2020",
-      title: "Global Distribution Network",
-      desc: "Partnered directly with IngramSpark, Amazon KDP, Apple Books, and Barnes & Noble to reach 40,000+ bookstores and libraries globally."
-    },
-    {
-      year: "2023",
-      title: "3,000th Author Published",
-      desc: "Celebrated milestone of helping 3,000+ business leaders, novelists, memoirists, and poets bring their life stories to readers worldwide."
-    },
-    {
-      year: "2026",
-      title: "America's #1 Author-First House",
-      desc: "Continuing our mission with zero AI shortcuts, 100% royalty ownership, and world-class bespoke literary craftsmanship."
-    }
-  ];
-
-  const comparisonRows = [
-    {
-      feature: "Author Royalties",
-      us: "100% Kept by You",
-      trad: "8% - 15% Net",
-      vanity: "Variable / Hidden fees",
-    },
-    {
-      feature: "Copyright & IP Ownership",
-      us: "100% Retained by Author",
-      trad: "Publisher owns rights for years",
-      vanity: "Often shared or restricted",
-    },
-    {
-      feature: "Publishing Timeline",
-      us: "6 - 9 Months",
-      trad: "2 - 3 Years average",
-      vanity: "Rushed / Template (2-4 wks)",
-    },
-    {
-      feature: "Ghostwriting & Editorial Guild",
-      us: "Vetted Bestselling Ghostwriters (Zero AI)",
-      trad: "Junior in-house assistants",
-      vanity: "Offshore or automated AI",
-    },
-    {
-      feature: "Global Distribution",
-      us: "Amazon, B&N, Apple + 40k Libraries",
-      trad: "Selected physical stores only",
-      vanity: "Amazon print-only",
-    },
-    {
-      feature: "Creative Decision Making",
-      us: "Author Has 100% Final Approval",
-      trad: "Publisher dictates title & cover",
-      vanity: "Rigid cookie-cutter templates",
-    }
+  const inHouseCapabilities = [
+    { label: "Book Writing & Editing", href: "/services/ghost-writing" },
+    { label: "Proofreading & Reformatting", href: "/services/proofreading" },
+    { label: "Custom Cover Design", href: "/services/book-cover-design" },
+    { label: "Publishing & Distribution", href: "/services/self-publishing" },
+    { label: "Marketing & Promotion", href: "/services/social-media-marketing" },
+    { label: "Author Website", href: "/services/author-website" },
+    { label: "Audiobook Production", href: "/services/audiobook-production" },
   ];
 
   return (
     <Layout
-      title={cms.seo_about_title || "About Beyond Book Publishing - Our Story, Team & Publishing Mission"}
-      description={cms.seo_about_desc || "Learn how Beyond Book Publishing (BeyondBookpublishing.com) became the most trusted author-first publishing house. 100% royalties, master ghostwriters, and over 3,400 published books."}
+      title={cms.seo_about_title || "About Us | Beyond Book Publishing"}
+      description={
+        cms.seo_about_desc ||
+        "Beyond Book Publishing transforms your book ideas into completed drafts and published books with an in-house team, 100% royalties, and transparent contracts."
+      }
     >
-      {/* Intro Hero banner */}
-      <section className="relative bg-navy text-white py-24 overflow-hidden" id="about-hero">
+      {/* Hero Banner */}
+      <section className="relative bg-navy text-white py-20 md:py-24 overflow-hidden" id="about-hero">
         <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#f5c518_1px,transparent_1px)] [background-size:20px_20px]" />
-        
-        {/* Subtle glow circle */}
         <div className="absolute -top-32 -right-32 w-96 h-96 bg-gold/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-32 -left-32 w-96 h-96 bg-gold/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="container mx-auto px-4 md:px-6 relative z-10 text-center max-w-4xl">
-          {/* Breadcrumb navigation */}
           <div className="flex justify-center mb-6">
             <Breadcrumbs light items={[{ label: "About Us" }]} />
           </div>
 
-          <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md px-4 py-1.5 rounded-full border border-gold/30 text-gold text-xs font-bold uppercase tracking-wider mb-5">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>America's Premier Author-First Publishing Guild</span>
-          </div>
+          <span className="inline-block text-gold font-bold uppercase tracking-[0.2em] text-xs border-b-2 border-gold/60 pb-1 mb-5">
+            Beyond Book Publishing
+          </span>
 
           <h1 className="text-4xl md:text-6xl font-serif font-black leading-tight text-white">
-            Built by Authors, for Authors - <span className="text-gold">Your Legacy</span> in Print
+            About Us
           </h1>
 
-          <p className="text-gray-300 text-base md:text-xl mt-6 leading-relaxed max-w-2xl mx-auto">
-            Founded on the unshakeable belief that every storyteller deserves the elite caliber of a traditional Manhattan publishing house - without surrendering their rights, royalties, or creative freedom.
+          <p className="text-gray-200 text-base md:text-xl mt-6 leading-relaxed max-w-3xl mx-auto">
+            Beyond Book Publishing is intended to transform your book ideas into completed drafts and then into published books. We have been working in this industry for more than a decade now.
           </p>
 
-          {/* Quick Metrics Bar */}
+          {/* Key Guarantees Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-12 pt-8 border-t border-white/10">
             <div className="text-center">
-              <p className="text-3xl md:text-4xl font-serif font-black text-gold">3,400+</p>
-              <p className="text-xs uppercase tracking-wider text-gray-400 font-bold mt-1">Books Published</p>
+              <p className="text-2xl md:text-3xl font-serif font-black text-gold">10+ Years</p>
+              <p className="text-xs uppercase tracking-wider text-gray-300 font-bold mt-1">
+                Publishing Experience
+              </p>
             </div>
             <div className="text-center">
-              <p className="text-3xl md:text-4xl font-serif font-black text-gold">100%</p>
-              <p className="text-xs uppercase tracking-wider text-gray-400 font-bold mt-1">Royalties Kept</p>
+              <p className="text-2xl md:text-3xl font-serif font-black text-gold">100%</p>
+              <p className="text-xs uppercase tracking-wider text-gray-300 font-bold mt-1">
+                Royalties &amp; Copyrights
+              </p>
             </div>
             <div className="text-center">
-              <p className="text-3xl md:text-4xl font-serif font-black text-gold">10+ Years</p>
-              <p className="text-xs uppercase tracking-wider text-gray-400 font-bold mt-1">Industry Excellence</p>
+              <p className="text-2xl md:text-3xl font-serif font-black text-gold">In-House</p>
+              <p className="text-xs uppercase tracking-wider text-gray-300 font-bold mt-1">
+                Zero Outsourcing
+              </p>
             </div>
             <div className="text-center">
-              <p className="text-3xl md:text-4xl font-serif font-black text-gold">4.9 / 5</p>
-              <p className="text-xs uppercase tracking-wider text-gray-400 font-bold mt-1">Author Satisfaction</p>
+              <p className="text-2xl md:text-3xl font-serif font-black text-gold">No Hidden</p>
+              <p className="text-xs uppercase tracking-wider text-gray-300 font-bold mt-1">
+                Charges or Fees
+              </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Our Story & Manifesto */}
-      <section className="py-24 bg-white" id="about-story">
-        <div className="container mx-auto px-4 md:px-6">
-          <div className="grid lg:grid-cols-2 gap-16 items-center">
-            <div className="space-y-6">
-              <div className="inline-block text-gold text-xs font-bold uppercase tracking-widest bg-navy px-3.5 py-1.5 rounded-sm">
-                Our Story & Philosophy
+      {/* Section 1: Who We Are & Self-Publishing Model */}
+      <section className="py-16 md:py-24 bg-white" id="about-overview">
+        <div className="container mx-auto px-4 md:px-6 max-w-6xl">
+          <div className="grid lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+            <div className="lg:col-span-7 space-y-6">
+              <div className="inline-flex items-center gap-2 text-navy font-bold text-xs uppercase tracking-[0.18em]">
+                <span className="w-8 h-[2px] bg-gold inline-block" />
+                <span>Our Self-Publishing Model</span>
               </div>
 
-              <h2 className="text-3xl md:text-5xl font-serif font-black text-navy leading-tight">
-                The Publishing Revolution Independent Authors Deserve
+              <h2 className="text-3xl md:text-4xl font-serif font-bold text-navy leading-snug">
+                Transforming Your Book Ideas Into Published Books
               </h2>
 
-              <div className="space-y-4 text-gray-700 leading-relaxed text-sm md:text-base">
+              <div className="space-y-5 text-slate-700 leading-[1.85] text-base md:text-[17px]">
                 <p>
-                  {cms.about_story_p1 || "Beyond Book Publishing (BeyondBookpublishing.com) was born out of frustration. Our founders - experienced independent authors and veteran editors - were tired of watching gifted writers surrender their intellectual property, wait three agonizing years for a launch date, and forfeit up to 88% of their royalties to legacy publishing gatekeepers."}
+                  Beyond Book Publishing is intended to transform your book ideas into completed drafts and then into published books. We have been working in this industry for more than a decade now. We have a team of selected professional editors, writers, marketers, and publicists for you who can refine your book sentences for clarity and flow, while our cover designers develop the artwork for you.
                 </p>
                 <p>
-                  {cms.about_story_p2 || "In 2014, we pioneered a different kind of publishing company: The Author-First Model. A collaborative environment where writers are treated as equity partners, not corporate commodities. Where your manuscript receives world-class editorial polish, award-winning cover design, and international distribution across 40,000+ bookstores - while every single dollar of your royalty checks goes directly into your bank account."}
+                  Our publicists will help you publish your book on a variety of publishing platforms. Our service is based on the self-publishing model, and this is why you retain all the royalties and copyrights of your book. We make sure royalties are yours and we don&apos;t keep any kind of book royalties.
                 </p>
                 <p>
-                  Today, our collective comprises over 80 vetted master ghostwriters, developmental editors, and literary publicists who have shepherded over 3,400 titles from conceptual sparkle to #1 Amazon Bestseller lists.
+                  Our consultants discuss all your project requirements in depth with you first. Once we are on the same page and you want to sign up with us, we share and sign the contract. We make sure that the agreed service is in a documented form and we work strictly according to it. Our experts prepare your manuscript for print, e-readers, and audiobook applications, while our publicists handle all submission and distribution documentation across publishing platforms with their respective requirements.
                 </p>
               </div>
 
-              {/* Guarantees checklist */}
               <div className="grid sm:grid-cols-2 gap-3 pt-2">
                 {[
-                  "100% Royalty Ownership",
-                  "Master Ghostwriting Guild",
-                  "100% Copyright Retention",
-                  "Dedicated Senior Project Manager",
-                  "Milestone Approval Process",
-                  "Zero AI-Generated Text"
+                  "100% Royalties Kept by You",
+                  "100% Copyright Ownership",
+                  "Documented Service Contract",
+                  "Print, e-Reader & Audiobook Ready",
                 ].map((item, idx) => (
-                  <div key={idx} className="flex items-center gap-2.5 text-navy font-bold text-xs md:text-sm">
+                  <div
+                    key={idx}
+                    className="flex items-center gap-2.5 text-navy font-bold text-sm"
+                  >
                     <CheckCircle2 className="w-4 h-4 text-gold flex-shrink-0" />
                     <span>{item}</span>
                   </div>
@@ -200,22 +139,23 @@ export const About: React.FC = () => {
               <div className="pt-4 flex flex-wrap gap-4">
                 <button
                   onClick={() => setModalOpen(true)}
-                  className="bg-gold hover:bg-yellow-400 text-navy font-extrabold px-8 h-13 rounded-md shadow-lg inline-flex items-center justify-center cursor-pointer active:scale-98 transition-all hover:scale-102 text-sm"
+                  className="bg-gold hover:bg-yellow-400 text-navy font-extrabold px-8 py-3.5 rounded-md shadow-lg inline-flex items-center justify-center gap-2 cursor-pointer transition-all text-sm"
                 >
-                  Schedule A Free Consultation
+                  <span>Schedule A Free Consultation</span>
+                  <ArrowRight className="w-4 h-4" />
                 </button>
                 <a
-                  href={`tel:${(cms.hero_phone || "+1 (800) 555-0199").replace(/\s/g, "")}`}
-                  className="inline-flex items-center gap-2 border-2 border-navy text-navy hover:bg-navy hover:text-white font-bold px-6 h-13 rounded-md transition-all text-sm"
+                  href={phoneHref}
+                  className="inline-flex items-center gap-2 border-2 border-navy text-navy hover:bg-navy hover:text-white font-bold px-6 py-3.5 rounded-md transition-all text-sm"
                 >
                   <Phone className="w-4 h-4 text-gold" />
-                  <span>{cms.hero_phone || "+1 (800) 555-0199"}</span>
+                  <span>{phoneDisplay}</span>
                 </a>
               </div>
             </div>
 
-            {/* Visual with Trust Badges */}
-            <div className="relative">
+            {/* Visual with Trust Seal */}
+            <div className="lg:col-span-5 relative">
               <div className="rounded-2xl overflow-hidden shadow-2xl border-4 border-white bg-navy">
                 <img
                   src={cms.about_intro_img || "/assets/writing-desk-CeaHrFGY.webp"}
@@ -224,32 +164,29 @@ export const About: React.FC = () => {
                   decoding="async"
                   width={600}
                   height={480}
-                  className="w-full h-[480px] object-cover hover:scale-105 transition-transform duration-700"
+                  className="w-full h-[440px] object-cover hover:scale-105 transition-transform duration-700"
                   onError={(e) => {
                     const target = e.currentTarget;
                     if (!target.src.includes("unsplash")) {
-                      target.src = "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&q=80&w=800";
+                      target.src =
+                        "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&q=80&w=800";
                     }
                   }}
                 />
               </div>
 
-              {/* Decorative backgrounds */}
-              <div className="absolute -bottom-6 -left-6 w-48 h-48 bg-gold rounded-2xl -z-10 shadow-lg" />
-              <div className="absolute -top-6 -right-6 w-36 h-36 border-4 border-navy rounded-2xl -z-10" />
+              <div className="absolute -bottom-5 -left-5 w-40 h-40 bg-gold rounded-2xl -z-10 shadow-lg" />
+              <div className="absolute -top-5 -right-5 w-32 h-32 border-4 border-navy rounded-2xl -z-10" />
 
-              {/* Floating Stat Badge */}
-              <div className="absolute -bottom-6 right-6 bg-navy text-white px-6 py-4 rounded-xl shadow-2xl border border-white/10">
-                <p className="text-3xl font-serif font-black text-gold">10+ Years</p>
-                <p className="text-xs font-bold uppercase tracking-widest text-gray-300">Of Literary Excellence</p>
-              </div>
-
-              {/* Top Trust Seal */}
-              <div className="absolute -top-4 left-6 bg-white text-navy px-5 py-3 rounded-xl shadow-xl border border-gray-100 flex items-center gap-3">
+              <div className="absolute -top-4 left-5 bg-white text-navy px-5 py-3 rounded-xl shadow-xl border border-gray-100 flex items-center gap-3">
                 <ShieldCheck className="w-6 h-6 text-gold" />
                 <div>
-                  <p className="text-xs font-black uppercase tracking-wider text-navy">Certified Integrity</p>
-                  <p className="text-[11px] text-gray-500 font-medium">100% Royalty Guarantee</p>
+                  <p className="text-xs font-black uppercase tracking-wider text-navy">
+                    100% Ownership
+                  </p>
+                  <p className="text-[11px] text-gray-500 font-medium">
+                    Royalties &amp; Copyrights Are Yours
+                  </p>
                 </div>
               </div>
             </div>
@@ -257,186 +194,149 @@ export const About: React.FC = () => {
         </div>
       </section>
 
-      {/* Interactive Milestone Timeline */}
-      <section className="py-24 bg-[#f8f6f0] border-y border-gray-200/80" id="about-timeline">
-        <div className="container mx-auto px-4 md:px-6">
-          <div className="text-center max-w-2xl mx-auto mb-16">
-            <span className="text-gold font-bold uppercase tracking-widest text-xs">
-              Our Journey
+      {/* Section 2: How We Assist Our Authors Publish With Confidence */}
+      <section className="py-16 md:py-22 bg-[#f8f6f0] border-y border-gray-200/80" id="about-assist">
+        <div className="container mx-auto px-4 md:px-6 max-w-4xl">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-lg bg-navy flex items-center justify-center flex-shrink-0">
+              <Users className="w-5 h-5 text-gold" />
+            </div>
+            <span className="text-navy font-bold uppercase tracking-[0.18em] text-xs">
+              Dedicated In-House Support
             </span>
-            <h2 className="text-3xl md:text-4xl font-serif font-bold text-navy mt-2">
-              From Author Collective to National Publishing Powerhouse
+          </div>
+
+          <div className="border-l-4 border-gold pl-5 md:pl-7 mb-7">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-serif font-bold text-navy leading-snug">
+              How We Assist Our Authors Publish With Confidence
             </h2>
-            <p className="text-gray-650 text-sm md:text-base mt-3">
-              A decade of defending authors' rights, delivering literary triumphs, and breaking publishing industry records.
+          </div>
+
+          <div className="space-y-5 text-slate-700 text-base md:text-[17px] leading-[1.85]">
+            <p>
+              We believe in an in-house team and we do not outsource any project outside our company. Each and every member we have for you is super-friendly. Our team is a one-stop solution for your book writing, publishing, marketing, and distribution needs. We assist you throughout your entire publishing journey.
+            </p>
+            <p>
+              When you land upon our website for the very first time, our friendly consultants discuss your vision over chat support or a call so you can share your thoughts freely with them. We ask you about your written outline or manuscript before moving on to project contracts, because a professional publishing service must begin with genuine curiosity regarding your characters, your argument, and the scope of writing your specific book.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 3: One-Stop Solution For Your Publishing Help Under One Roof */}
+      <section className="py-16 md:py-22 bg-white" id="about-one-stop">
+        <div className="container mx-auto px-4 md:px-6 max-w-4xl">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-lg bg-gold flex items-center justify-center flex-shrink-0">
+              <Layers className="w-5 h-5 text-navy" />
+            </div>
+            <span className="text-navy font-bold uppercase tracking-[0.18em] text-xs">
+              Integrated Publishing Workflow
+            </span>
+          </div>
+
+          <div className="border-l-4 border-gold pl-5 md:pl-7 mb-7">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-serif font-bold text-navy leading-snug">
+              One-Stop Solution For Your Publishing Help Under One Roof
+            </h2>
+          </div>
+
+          <div className="space-y-5 text-slate-700 text-base md:text-[17px] leading-[1.85]">
+            <p>
+              Our professional team of experts for each role works in-house and under one roof. This business model makes our service dependable and eliminates the need to chase different service providers for different technical tasks. We know how to execute your requests in the most accurate way while you always retain your book royalties.
+            </p>
+            <p>
+              Due to this integrated approach, you do not have to consult multiple separate experts—a dedicated account manager takes care of all the services you are looking for. No matter what kind of service you need, your dedicated account manager works across all genres and services including publishing, marketing, promotion, distribution, author website, and audiobook production.
+            </p>
+            <p>
+              It is a common observation that new authors initially attempt to hire separate providers for different stages like editing and proofreading, cover design, reformatting, and book distribution. This path brings significant administrative burdens, because each vendor operates within their own systems, timelines, and pricing models. You end up managing multiple relationships and dealings instead of focusing on the most important phase—your writing. We solve this issue by offering every aspect of the book industry under one roof, letting you dedicate your focus to your book manuscript.
             </p>
           </div>
 
-          <div className="grid md:grid-cols-5 gap-6">
-            {milestones.map((item, idx) => (
+          {/* In-House Services Quick Links */}
+          <div className="mt-10 pt-8 border-t border-gray-200">
+            <h3 className="font-serif font-bold text-navy text-lg mb-4 flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-gold" />
+              <span>Everything Covered Under One Roof</span>
+            </h3>
+            <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
+              {inHouseCapabilities.map((item) => (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  className="flex items-center justify-between bg-[#f8f6f0] hover:bg-navy hover:text-white text-navy font-semibold text-sm px-4 py-3 rounded-lg border border-gray-200 transition-colors group"
+                >
+                  <span>{item.label}</span>
+                  <ArrowRight className="w-4 h-4 text-gold group-hover:translate-x-0.5 transition-transform" />
+                </Link>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 4: Meeting Deadlines and Hidden Charges */}
+      <section className="py-16 md:py-22 bg-navy text-white relative overflow-hidden" id="about-transparency">
+        <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#f5c518_1px,transparent_1px)] [background-size:20px_20px]" />
+        <div className="container mx-auto px-4 md:px-6 max-w-4xl relative z-10">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-lg bg-gold flex items-center justify-center flex-shrink-0">
+              <FileCheck2 className="w-5 h-5 text-navy" />
+            </div>
+            <span className="text-gold font-bold uppercase tracking-[0.18em] text-xs">
+              Complete Transparency &amp; Accountability
+            </span>
+          </div>
+
+          <div className="border-l-4 border-gold pl-5 md:pl-7 mb-7">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-serif font-bold text-white leading-snug">
+              Meeting Deadlines and Hidden Charges
+            </h2>
+          </div>
+
+          <div className="space-y-5 text-gray-200 text-base md:text-[17px] leading-[1.85]">
+            <p>
+              We don&apos;t believe in hidden charges for your book project. There are no concealed charges or fees that appear after the signing-up process. The best part is that all features are clearly mentioned upfront in the contract, and we remain fully accountable for meeting everything documented there.
+            </p>
+            <p>
+              Our process is completely transparent and protects the integrity of your project with one hundred percent privacy and ownership rights. We respect our clients who choose us among hundreds and thousands of other services, and we have simplified the publishing process for you. Following completion, we provide the source files of your custom cover design and the manuscript in different file formats for your records. This transparency always protects your project, time, and investment throughout the publishing course.
+            </p>
+          </div>
+
+          <div className="grid sm:grid-cols-3 gap-4 mt-10">
+            {[
+              {
+                title: "Zero Hidden Fees",
+                desc: "Every deliverable and cost is documented clearly in your contract before work begins.",
+              },
+              {
+                title: "100% Privacy & Ownership",
+                desc: "Your manuscript, royalties, and intellectual property remain exclusively yours.",
+              },
+              {
+                title: "Full Source Files Delivered",
+                desc: "Receive your custom cover design source files and manuscript in all required formats.",
+              },
+            ].map((card, idx) => (
               <div
                 key={idx}
-                className="bg-white rounded-xl p-6 shadow-sm border-t-4 border-gold relative flex flex-col justify-between hover:-translate-y-1 transition-transform"
+                className="bg-white/5 border border-gold/25 rounded-xl p-5"
               >
-                <div>
-                  <span className="text-2xl font-serif font-black text-gold block mb-2">{item.year}</span>
-                  <h3 className="font-serif font-bold text-navy text-base mb-2">{item.title}</h3>
-                  <p className="text-gray-600 text-xs leading-relaxed">{item.desc}</p>
-                </div>
-                <div className="mt-4 pt-3 border-t border-gray-100 flex items-center gap-1.5 text-[11px] font-bold text-gold">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Milestone Achieved</span>
-                </div>
+                <h3 className="font-serif font-bold text-gold text-base mb-2">
+                  {card.title}
+                </h3>
+                <p className="text-gray-300 text-sm leading-relaxed">{card.desc}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Comparison Table: Us vs Big 5 vs Vanity Press */}
-      <section className="py-24 bg-white" id="about-comparison">
-        <div className="container mx-auto px-4 md:px-6">
-          <div className="text-center max-w-2xl mx-auto mb-16">
-            <span className="text-gold font-bold uppercase tracking-widest text-xs">
-              The Truth About Publishing
-            </span>
-            <h2 className="text-3xl md:text-4xl font-serif font-bold text-navy mt-2">
-              How Beyond Book Publishing Compares
-            </h2>
-            <p className="text-gray-650 text-sm md:text-base mt-3">
-              See why independent authors choose our author-first model over traditional publishing conglomerates and vanity presses.
-            </p>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-200">
-              <thead>
-                <tr className="bg-navy text-white text-left">
-                  <th className="py-5 px-6 font-serif font-bold text-base md:text-lg">Publishing Dimension</th>
-                  <th className="py-5 px-6 bg-gold text-navy font-serif font-black text-base md:text-lg">
-                    ★ Beyond Book Publishing
-                  </th>
-                  <th className="py-5 px-6 font-serif font-bold text-sm md:text-base text-gray-300">
-                    Traditional "Big 5"
-                  </th>
-                  <th className="py-5 px-6 font-serif font-bold text-sm md:text-base text-gray-300">
-                    Vanity / Template Press
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 text-sm">
-                {comparisonRows.map((row, idx) => (
-                  <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-gray-50/60"}>
-                    <td className="py-4 px-6 font-bold text-navy">{row.feature}</td>
-                    <td className="py-4 px-6 bg-amber-50/70 font-extrabold text-navy flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                      <span>{row.us}</span>
-                    </td>
-                    <td className="py-4 px-6 text-gray-600">
-                      <span className="text-gray-700">{row.trad}</span>
-                    </td>
-                    <td className="py-4 px-6 text-gray-500">
-                      <span className="text-red-700/80">{row.vanity}</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      {/* Meet Our Executive & Editorial Guild */}
-      <section className="py-24 bg-[#f8f6f0] border-t border-gray-200/80" id="about-team">
-        <div className="container mx-auto px-4 md:px-6">
-          <div className="text-center max-w-2xl mx-auto mb-16">
-            <span className="text-gold font-bold uppercase tracking-widest text-xs">
-              Executive Leadership
-            </span>
-            <h2 className="text-3xl md:text-4xl font-serif font-bold text-navy mt-2">
-              The Minds Guiding Your Manuscript
-            </h2>
-            <p className="text-gray-650 text-sm md:text-base mt-3">
-              Veterans of Penguin Random House, Simon & Schuster, and The New York Times bestseller list dedicated to your book's success.
-            </p>
-          </div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-8">
-            {TEAM_MEMBERS.map((member, idx) => (
-              <div
-                key={idx}
-                className="bg-white rounded-xl overflow-hidden shadow-md group border border-gray-100 flex flex-col justify-between hover:shadow-xl transition-all"
-              >
-                <div>
-                  <div className="relative h-72 overflow-hidden bg-navy">
-                    <img
-                      src={member.img}
-                      alt={`${member.name} - ${member.role}`}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      onError={(e) => {
-                        const target = e.currentTarget;
-                        if (!target.src.includes("unsplash")) {
-                          target.src = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400";
-                        }
-                      }}
-                    />
-                    <div className="absolute top-3 right-3 bg-navy/90 text-gold text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded">
-                      Editorial Board
-                    </div>
-                  </div>
-                  <div className="p-6">
-                    <h3 className="font-serif font-bold text-navy text-xl">{member.name}</h3>
-                    <p className="text-gold font-bold text-xs uppercase tracking-wider mt-1 mb-3">
-                      {member.role}
-                    </p>
-                    <p className="text-gray-600 text-xs md:text-sm leading-relaxed">
-                      {member.bio}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="px-6 pb-6 pt-2 border-t border-gray-50 flex items-center justify-between text-xs text-gray-500">
-                  <span className="flex items-center gap-1 text-gold font-bold">
-                    <Star className="w-3.5 h-3.5 fill-gold text-gold" />
-                    <span>Verified Expert</span>
-                  </span>
-                  <span>10+ Yrs Exp</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Awards & recognition */}
-      <section className="py-20 bg-navy text-white" id="about-awards">
-        <div className="container mx-auto px-4 md:px-6 text-center">
-          <span className="text-gold font-bold uppercase tracking-widest text-xs">
-            Industry Recognition
-          </span>
-          <h2 className="text-3xl md:text-4xl font-serif font-bold mt-2 mb-12">
-            Awards & Satisfaction Accolades
-          </h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6">
-            {awards.map((item, idx) => (
-              <div
-                key={idx}
-                className="bg-white/5 rounded-xl p-6 border border-gold/20 flex flex-col justify-between hover:border-gold/60 transition-colors"
-              >
-                <Award className="w-8 h-8 text-gold mx-auto mb-3" />
-                <div>
-                  <p className="text-gold font-black text-sm">{item.year}</p>
-                  <p className="font-serif font-bold text-sm md:text-base mt-2 text-white">{item.award}</p>
-                </div>
-                <p className="text-gray-400 text-xs mt-3 italic">{item.org}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Call to action section */}
-      <section className="py-20 bg-gold text-navy text-center relative overflow-hidden" id="about-cta">
+      {/* Call to Action Section */}
+      <section
+        className="py-20 bg-gold text-navy text-center relative overflow-hidden"
+        id="about-cta"
+      >
         <div className="container mx-auto px-4 md:px-6 relative z-10">
           <span className="text-navy font-bold uppercase tracking-widest text-xs">
             Take The Next Step
@@ -444,22 +344,22 @@ export const About: React.FC = () => {
           <h2 className="text-3xl md:text-5xl font-serif font-black mb-4 mt-2">
             Ready to Bring Your Book to Life?
           </h2>
-          <p className="text-navy/80 text-base md:text-lg mb-8 max-w-2xl mx-auto">
-            Schedule a complimentary 1-on-1 strategy session with a senior literary consultant at Beyond Book Publishing. Discuss your ideas, review outline samples, and receive a customized publishing roadmap.
+          <p className="text-navy/85 text-base md:text-lg mb-8 max-w-2xl mx-auto">
+            Connect with our friendly publishing consultants at Beyond Book Publishing to discuss your outline, manuscript, and publishing goals.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4">
             <button
               onClick={() => setModalOpen(true)}
-              className="bg-navy hover:bg-navy/90 text-white font-extrabold px-10 py-4 rounded-md transition-all text-sm cursor-pointer shadow-xl hover:scale-102 active:scale-98"
+              className="bg-navy hover:bg-navy/90 text-white font-extrabold px-10 py-4 rounded-md transition-all text-sm cursor-pointer shadow-xl"
             >
               Claim Your Free Publishing Consultation
             </button>
             <a
-              href={`tel:${(cms.hero_phone || "+1 (800) 555-0199").replace(/\s/g, "")}`}
-              className="bg-white/90 hover:bg-white text-navy font-bold px-8 py-4 rounded-md transition-all text-sm inline-flex items-center gap-2 shadow-md"
+              href={phoneHref}
+              className="bg-white/95 hover:bg-white text-navy font-bold px-8 py-4 rounded-md transition-all text-sm inline-flex items-center gap-2 shadow-md"
             >
               <Phone className="w-4 h-4 text-navy" />
-              <span>Call Us: {cms.hero_phone || "+1 (800) 555-0199"}</span>
+              <span>Call Us: {phoneDisplay}</span>
             </a>
           </div>
         </div>

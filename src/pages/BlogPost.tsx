@@ -434,10 +434,10 @@ export const BlogPost: React.FC = () => {
                       Speak directly with an author concierge.
                     </div>
                     <a
-                      href="tel:+18005550199"
+                      href={`tel:${(cms.phone_number || cms.hero_phone || "+18005550199").replace(/\s/g, "")}`}
                       className="block text-sm font-black text-navy hover:text-gold transition-colors"
                     >
-                      (800) 555-0199
+                      {cms.phone_number || cms.hero_phone || "(800) 555-0199"}
                     </a>
                   </div>
                 </div>

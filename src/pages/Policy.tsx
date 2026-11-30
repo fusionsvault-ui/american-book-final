@@ -3,8 +3,10 @@ import { useLocation } from "wouter";
 import { Layout } from "../components/Layout";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { ShieldCheck, FileText, Lock, CheckCircle2, ArrowRight } from "lucide-react";
+import { useCMS } from "../components/CMSContext";
 
 export const Policy: React.FC = () => {
+  const { data: cms } = useCMS();
   const [location] = useLocation();
   const [activeTab, setActiveTab] = useState<"privacy" | "terms">("privacy");
 
@@ -136,9 +138,15 @@ export const Policy: React.FC = () => {
                 <p>
                   If you have questions regarding our privacy protections or wish to request data deletion, contact us at:
                   <br />
-                  <strong className="text-navy">Email:</strong> info@beyondbookpublishing.com
+                  <strong className="text-navy">Email:</strong>{" "}
+                  <a href={`mailto:${cms.contact_email || "info@beyondbookpublishing.com"}`} className="text-navy hover:text-gold underline">
+                    {cms.contact_email || "info@beyondbookpublishing.com"}
+                  </a>
                   <br />
-                  <strong className="text-navy">Phone:</strong> +1 (800) 555-0199
+                  <strong className="text-navy">Phone:</strong>{" "}
+                  <a href={`tel:${(cms.phone_number || cms.hero_phone || "+18005550199").replace(/\s/g, "")}`} className="text-navy hover:text-gold">
+                    {cms.phone_number || cms.hero_phone || "+1 (800) 555-0199"}
+                  </a>
                 </p>
               </div>
             ) : (

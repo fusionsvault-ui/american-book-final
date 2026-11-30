@@ -191,10 +191,10 @@ export const fallbackCMSData: CMSData = {
 
   about_intro_img: "https://images.unsplash.com/photo-1457369804613-52c61a468e7d?auto=format&fit=crop&q=80&w=600",
   about_intro_img_alt: "Stack of hardcover classical lit books",
-  about_headline: "Built by Authors, for Authors | Your Legacy in Print",
-  about_description: "Beyond Book Publishing (BeyondBookpublishing.com) is built on an unwavering commitment to author confidentiality, 100% copyright retention, and transparent operations. Founded on the belief that every storyteller deserves the elite caliber of a traditional publishing house without surrendering their rights.",
-  about_story_p1: "Beyond Book Publishing (BeyondBookpublishing.com) was born out of frustration. Our founders - experienced independent authors and veteran editors - were tired of watching gifted writers surrender their intellectual property, wait three agonizing years for a launch date, and forfeit up to 88% of their royalties to legacy publishing gatekeepers.",
-  about_story_p2: "In 2014, we pioneered a different kind of publishing company: The Author-First Model. A collaborative environment where writers are treated as equity partners, not corporate commodities. Where your manuscript receives world-class editorial polish, award-winning cover design, and international distribution across 40,000+ bookstores - while every single dollar of your royalty checks goes directly into your bank account.",
+  about_headline: "About Us — Transforming Your Book Ideas Into Published Books",
+  about_description: "Beyond Book Publishing is intended to transform your book ideas into completed drafts and then into published books. We have been working in this industry for more than a decade now.",
+  about_story_p1: "Beyond Book Publishing is intended to transform your book ideas into completed drafts and then into published books. We have been working in this industry for more than a decade now. We have a team of selected professional editors, writers, marketers, and publicists for you who can refine your book sentences for clarity and flow, while our cover designers develop the artwork for you.",
+  about_story_p2: "Our publicists will help you publish your book on a variety of publishing platforms. Our service is based on the self-publishing model, and this is why you retain all the royalties and copyrights of your book.",
 
   contact_sidebar_img: "https://images.unsplash.com/photo-1543002588-bfa74002ed7e?auto=format&fit=crop&q=80&w=400",
   contact_sidebar_img_alt: "Writer notes and planner beside cup of hot coffee",
@@ -260,6 +260,7 @@ export interface CMSContextType {
   syncStatus: "synced" | "saving" | "offline" | "connecting";
   saveData: (newData: CMSData) => Promise<boolean>;
   refresh: () => Promise<void>;
+  clearCache: () => Promise<boolean>;
   updateBlog: (blog: BlogPostItem) => Promise<boolean>;
   deleteBlog: (slug: string) => Promise<boolean>;
   addBlog: (blog: BlogPostItem) => Promise<boolean>;
@@ -276,7 +277,12 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const refreshFromAPI = async (): Promise<CMSData | null> => {
     try {
-      const res = await fetch("/api/admin/content");
+      const res = await fetch(`/api/admin/content?_t=${Date.now()}`, {
+        headers: {
+          "Cache-Control": "no-cache, no-store, must-revalidate",
+          "Pragma": "no-cache",
+        },
+      });
       if (res.ok) {
         return await res.json();
       }
@@ -297,6 +303,23 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const mergeCMSData = (remote: Partial<CMSData>, base: CMSData = fallbackCMSData): CMSData => {
+    const mergedServices: ServiceItem[] =
+      remote.services && remote.services.length > 0
+        ? remote.services.map((remoteSvc) => {
+            const baseSvc = base.services.find((s) => s.slug === remoteSvc.slug);
+            if (baseSvc?.editorialContent && !remoteSvc.editorialContent) {
+              return {
+                ...remoteSvc,
+                title: baseSvc.title,
+                tagline: baseSvc.tagline,
+                description: baseSvc.description,
+                editorialContent: baseSvc.editorialContent,
+              };
+            }
+            return remoteSvc;
+          })
+        : base.services;
+
     return {
       ...base,
       ...remote,
@@ -304,7 +327,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       hero_bg_image: fixWebp(remote.hero_bg_image) || base.hero_bg_image,
       about_intro_img: fixWebp(remote.about_intro_img) || base.about_intro_img,
       blogs: remote.blogs && remote.blogs.length > 0 ? remote.blogs : base.blogs,
-      services: remote.services && remote.services.length > 0 ? remote.services : base.services,
+      services: mergedServices,
       pricingPackages: remote.pricingPackages || base.pricingPackages,
       testimonials: remote.testimonials || base.testimonials,
       portfolioBooks: remote.portfolioBooks || base.portfolioBooks,
@@ -403,7 +426,42 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return await saveData(fallbackCMSData);
   };
 
-  // Real-time Firestore sync listener (deferred to idle to optimize initial mobile paint)
+  const clearCache = async (): Promise<boolean> => {
+    setSyncStatus("saving");
+    try {
+      // 1. Clear client caches
+      if (typeof window !== "undefined") {
+        try {
+          sessionStorage.removeItem("bbp_visitor_geo");
+          sessionStorage.removeItem("bbp_chat_session_id");
+          sessionStorage.removeItem("chat-seen");
+          localStorage.removeItem("bbp_cached_cms");
+        } catch (e) {}
+      }
+
+      // 2. Call server endpoint to purge memory cache
+      try {
+        await fetch("/api/admin/clear-cache", {
+          method: "POST",
+          headers: {
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+          },
+        });
+      } catch (e) {}
+
+      // 3. Force re-fetch newest document from Firestore
+      await refresh();
+      setSyncStatus("synced");
+      return true;
+    } catch (err) {
+      console.error("Error clearing cache:", err);
+      setSyncStatus("offline");
+      return false;
+    }
+  };
+
+  // Real-time Firestore sync listener (connects immediately for instant cross-tab live reflection)
   useEffect(() => {
     let unsub: (() => void) | undefined;
     let isCancelled = false;
@@ -454,46 +512,15 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         );
       } catch (err) {
-        console.warn("Error setting up deferred Firestore listener:", err);
+        console.warn("Error setting up Firestore listener:", err);
       }
     };
 
-    // For admin pages, connect immediately. For public visitors, defer to idle/interaction
-    const isAdmin = typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
-    let timerId: any;
-    let cleanupListeners: (() => void) | undefined;
-
-    if (isAdmin) {
-      timerId = setTimeout(initFirestoreSync, 50);
-    } else if (typeof window !== "undefined") {
-      // Initialize on first user interaction or after 7 seconds idle
-      let triggered = false;
-      const trigger = () => {
-        if (triggered || isCancelled) return;
-        triggered = true;
-        initFirestoreSync();
-        window.removeEventListener("scroll", trigger);
-        window.removeEventListener("touchstart", trigger);
-        window.removeEventListener("click", trigger);
-      };
-
-      window.addEventListener("scroll", trigger, { passive: true, once: true });
-      window.addEventListener("touchstart", trigger, { passive: true, once: true });
-      window.addEventListener("click", trigger, { passive: true, once: true });
-
-      cleanupListeners = () => {
-        window.removeEventListener("scroll", trigger);
-        window.removeEventListener("touchstart", trigger);
-        window.removeEventListener("click", trigger);
-      };
-
-      timerId = setTimeout(trigger, 7000);
-    }
+    // Connect immediately on ALL pages so admin updates reflect in real-time across the site
+    initFirestoreSync();
 
     return () => {
       isCancelled = true;
-      if (timerId) clearTimeout(timerId);
-      if (cleanupListeners) cleanupListeners();
       if (unsub) unsub();
     };
   }, []);
@@ -507,6 +534,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         syncStatus,
         saveData,
         refresh,
+        clearCache,
         updateBlog,
         deleteBlog,
         addBlog,

@@ -9,6 +9,21 @@ export interface ServiceExample {
   desc: string;
 }
 
+export interface ServiceEditorialSection {
+  heading: string;
+  headingLevel?: "h2" | "h3";
+  paragraphs: string[];
+  bulletIntro?: string;
+  bullets?: string[];
+}
+
+export interface ServiceEditorialContent {
+  eyebrow: string;
+  h1: string;
+  leadParagraphs: string[];
+  sections: ServiceEditorialSection[];
+}
+
 export interface ServiceItem {
   slug: string;
   title: string;
@@ -30,6 +45,7 @@ export interface ServiceItem {
   faq: Array<{ q: string; a: string }>;
   relatedServices: string[];
   whyChoose?: string[];
+  editorialContent?: ServiceEditorialContent;
 }
 
 export const SERVICES: ServiceItem[] = [
@@ -946,22 +962,68 @@ export const SERVICES: ServiceItem[] = [
   {
     "slug": "book-cover-design",
     "title": "Book Cover Design",
-    "tagline": "A cover that sells before they read page one.",
-    "category": "Book Marketing",
+    "tagline": "Attractive, Eye-Catching and Affordable Book Cover Design Services That Make Readers Pick Your Book Up",
+    "category": "Book Cover Design Services",
     "img": "/service-cover-design.webp",
+    "metaTitle": "Book Cover Design Services | Beyond Book Publishing",
+    "metaDesc": "Attractive, eye-catching, and affordable book cover design services for fiction, non-fiction, children's books, Kindle, and Amazon KDP print-ready formats.",
     "gallery": [
       "/service-cover-design.webp",
       "/gal-cover-2.webp",
       "/gal-cover-3.webp",
       "/svc-book-writing.webp"
     ],
-    "description": "Our award-winning designers create covers that stop scrollers in their tracks. Genre-appropriate, commercially savvy, and stunning in print and digital - every cover is designed to sell.",
+    "description": "There is an old saying, do not judge a book by its cover, but in this book industry when your book is live and published, your readers will be judging your book by their covers. Because an attractive and beautiful cover will decide whether they are going to purchase your book or not.",
+    "editorialContent": {
+      "eyebrow": "Book Cover Design Services",
+      "h1": "Attractive, Eye-Catching and Affordable Book Cover Design Services That Make Readers Pick Your Book Up",
+      "leadParagraphs": [
+        "There is an old saying, do not judge a book by its cover, but in this book industry when your book is live and published, your readers will be judging your book by their covers. Because an attractive and beautiful cover will decide whether they are going to purchase your book or not.",
+        "Judging something on the basis of colors, illustrations, and artwork is very common in this book industry and this is not a flaw in human nature. It's something based on the evidence and something every author must take care of. These days Cover Design Help services have to create something different that grabs the user's attention and makes your book sell at the same time. Author Book Cover Design should stand out and its importance becomes huge in any case, no matter if you have a Fiction Book Cover Design, Non-Fiction Book Cover Design, or a Children's Book Cover Design.",
+        "The Amazon Book Cover Design service has to be developed and built around one motive and that is giving your book a great visual identity. Kindle Cover Design Services have to design a custom cover design for each and every book they do."
+      ],
+      "sections": [
+        {
+          "heading": "Book Jacket Design Services with Your 3D Book Cover Design Must Be State of the Art Work",
+          "headingLevel": "h2",
+          "paragraphs": [
+            "Before manuscript Cover Design development, we share a questionnaire to get your actual cover requirements. Publishing cover design services may come with multiple cover concepts at times and you can select the best one for your book.",
+            "When the audience lands upon the publishing platform's page, there is a very short moment when a potential reader will see your book cover and has to decide if they find this book interesting or not, and they are going to judge from the cover and synopsis of the book. Book Illustration cover design must portray the actual concepts of the content and the reader should find it very attractive. The intent will be professional graphic design for books across all genres and formats, from print to eBook, shaping global, market-aware covers built to perform greatly."
+          ]
+        },
+        {
+          "heading": "Custom Book Cover Design Built For Real Genres, Real Readers, Real Outcomes",
+          "headingLevel": "h2",
+          "paragraphs": [
+            "A professional book cover designer for every cover is the basic requirement while designing something great. A book cover design company should be aiming for an eBook cover design intended for a specific author, a specific story, and a precise audience as well."
+          ]
+        },
+        {
+          "heading": "Amazon KDP Cover Design Service for Authors",
+          "headingLevel": "h2",
+          "paragraphs": [
+            "When you are looking around for book cover designers for hire, you will find countless services who will be offering you paperback book cover design. There are many design services available to authors today, but you have to select the most affordable book cover design service for yourself. Your book cover designer should be very professional and proficient with dealing with complex covers and should be offering custom cover artwork."
+          ]
+        },
+        {
+          "heading": "Illustrated Book Covers Requirements",
+          "headingLevel": "h3",
+          "paragraphs": [],
+          "bullets": [
+            "Should be a genre-specific design strategy provided with hardcover and paperback covers.",
+            "Print-ready cover with typography that works on a massive scale.",
+            "KDP cover requirements should be fulfilled and should be Print-Ready and Multi-Format Compatible.",
+            "Must offer revisions on the design process."
+          ]
+        }
+      ]
+    },
     "benefits": [
-      "Custom designed - never a template",
-      "Front, back, and spine included",
-      "Print-ready and ebook formats",
-      "Unlimited revision rounds",
-      "Delivered in all required file formats"
+      "Genre-specific design strategy for hardcover and paperback covers",
+      "Print-ready cover with typography that works at every scale",
+      "KDP cover requirements fulfilled and multi-format compatible",
+      "Custom cover artwork and 3D book cover design",
+      "Revisions included throughout the design process"
     ],
     "process": [
       {
@@ -992,66 +1054,85 @@ export const SERVICES: ServiceItem[] = [
       "Unlimited revision rounds until you love it",
       "Designed by award-winning cover artists"
     ],
-    "examples": [
-      {
-        "title": "Thriller Cover",
-        "desc": "A dark, atmospheric thriller cover that became the #1 bestseller in its genre. 3,000+ sales in the first month."
-      },
-      {
-        "title": "Romance Cover",
-        "desc": "A swoon-worthy romance cover designed for BookTok appeal. Featured in a viral TikTok video with 500K views."
-      },
-      {
-        "title": "Business Book Cover",
-        "desc": "A clean, professional business book cover that conveys authority and expertise. Client reported 40% more inquiries."
-      }
-    ],
-    "results": [
-      "500+ covers designed",
-      "3 design awards won",
-      "Unlimited revisions included",
-      "Print + digital formats delivered"
-    ],
-    "faq": [
-      {
-        "q": "Are your covers custom or templates?",
-        "a": "100% custom. Every design is created from scratch for your book. No templates."
-      },
-      {
-        "q": "How many concepts do I get?",
-        "a": "We start with 3 unique concepts. You choose one and we refine it with unlimited revisions."
-      },
-      {
-        "q": "What file formats do I receive?",
-        "a": "Print-ready PDF (front, back, spine), ebook cover, 3D mockup, and social media banners."
-      }
-    ],
+    "examples": [],
+    "results": [],
+    "faq": [],
     "relatedServices": [
-      "book-formatting",
-      "book-trailer",
+      "author-website",
       "social-media-marketing",
+      "audiobook-production",
       "self-publishing"
     ]
   },
   {
     "slug": "audiobook-production",
     "title": "Audiobook Production",
-    "tagline": "Bring your book to life with professional audio.",
-    "category": "Book Marketing",
+    "tagline": "Professional Audiobook Publishing Services for New and Seasoned Authors",
+    "category": "Audiobook",
     "img": "/service-audiobook.webp",
+    "metaTitle": "Professional Audiobook Publishing Services | Beyond Book Publishing",
+    "metaDesc": "Professional audiobook publishing, voice over, narration, mastering, and ACX/Audible/Spotify distribution services for new and seasoned authors.",
     "gallery": [
       "/service-audiobook.webp",
       "/gal-audio-2.webp",
       "/gal-audio-3.webp",
       "/service-marketing.webp"
     ],
-    "description": "Professional narration, studio-quality recording, and ACX/Findaway distribution. Our audiobook production service gives your readers the option to listen wherever they go.",
+    "description": "At Beyond Book Publishing, our professional audiobook publishing service always walks you through the process in the most simple way and guides you through each and every phase of moving a completed book into a professionally transformed audiobook.",
+    "editorialContent": {
+      "eyebrow": "Audiobook",
+      "h1": "Professional Audiobook Publishing Services for New and Seasoned Authors",
+      "leadParagraphs": [
+        "At Beyond Book Publishing, our professional audiobook publishing service always walks you through the process in the most simple way and we will guide you through each and every phase of moving a completed book into a professionally transformed audiobook.",
+        "Audiobook Voice Over Services guide their clients right from manuscript review and production process to publishing preparation and later on the digital platform setup. Professional Narration Services assist you whether you are a new or a seasoned author trying to explore audio, or a self-published expert expanding your current catalog—our service manages the coordination and technical details for you. Audiobook Editing Services make sure that your audiobook meets the precise standards contemporary listeners and major retailers expect."
+      ],
+      "sections": [
+        {
+          "heading": "An Audiobook Mastering Service Built Around Your Book",
+          "headingLevel": "h2",
+          "paragraphs": [
+            "It is very important that you select the best ACX Audiobook Publishing service because the publishing process involves more than just recording a voice. A professional audiobook publishing company always makes sure that not just the narration, recording, and sound effects, but the entire publishing process is of optimum quality. Professional Audible audiobook publishing coordinates manuscript review, quality assurance, and platform settings into a single procedure, and this is why with Amazon Audiobook Publishing you don't have to deal with different service providers—just one stop that guarantees eBook to Audiobook Conversion in a smooth way.",
+            "Book to Audio Conversion Services always support self-published authors, business people, professionals, doctors, nurses, coaches, educators, and thought leaders who want to get their significant books converted into audiobooks without losing time to technical needs.",
+            "We do Fiction Audiobook Production and many of our clients belong to this genre. Non-Fiction Audiobook Production is also very critical and requires great expertise from the first assessment of your manuscript's audio readiness to the concluding book publishing checklist, undergoing an extensive quality assurance process.",
+            "Children's Audiobook Services are one of the most popular and widely marketed genres in this audiobook niche. New and returning clients require Author Audiobook Publishing Support following the production phase. You may be looking around for full audiobook production services and get confused with similar names and services. Studio Recording Services should follow a publishing process which is customized and user-friendly as well. A Voice Talent Service should be built in such a way that it keeps you informed and in control of your book's direction."
+          ]
+        },
+        {
+          "heading": "Audiobook Production and Publishing Process",
+          "headingLevel": "h2",
+          "paragraphs": [
+            "Audiobook Distribution Platforms are chosen following the production phase. You need a strategy that extends your book's reach to millions around the globe. Global Audiobook Distribution enables you to achieve massive outreach to the audience that is actively looking for your genre."
+          ]
+        },
+        {
+          "heading": "Publishing Audio Solutions That Fit Your Needs",
+          "headingLevel": "h2",
+          "paragraphs": [
+            "Audiobook Production Services must opt for a state-of-the-art production and publishing strategy. Your audiobook should be released on major platforms like Kobo, Audible, and Spotify following completion. Audiobook recording services should also be familiar with giving your book the right category and right keyword optimization as well."
+          ]
+        },
+        {
+          "heading": "Audiobook Narration Services That Give Your Manuscript The Right Tone And Voice",
+          "headingLevel": "h2",
+          "paragraphs": [
+            "Amazon audiobooks are very popular these days, so if you are ready to turn your book into an audiobook, this is the ideal time to start your project. We can assist you to hire an audiobook narrator and you can select your own narrator who you think has the right tone and voice that suits your genre and book."
+          ]
+        },
+        {
+          "heading": "Build Your Audio Presence With the Right Audiobook Production Company",
+          "headingLevel": "h2",
+          "paragraphs": [
+            "Audiobook voice over services are very helpful for self-published authors these days because they are familiar with all phases of audio production and publishing. When you are looking for Audiobook mastering and professional narration, we can help you find the audiobook narrator for your book who can deliver sound optimization using their technical skills. Audiobook creation can be challenging at times for new authors because audiobook production is so critical. Our service is intended for both new and seasoned authors—it's just a click away, and you can chat with our super-friendly client support anytime."
+          ]
+        }
+      ]
+    },
     "benefits": [
-      "Professional voice talent selection",
-      "Studio-quality recording and mastering",
-      "ACX, Findaway Voices distribution",
-      "Chapter-by-chapter file delivery",
-      "Audible, Apple Podcasts, Spotify ready"
+      "Manuscript review, voice over, narration, and mastering under one roof",
+      "ACX, Audible, Kobo, and Spotify audiobook distribution",
+      "Fiction, Non-Fiction, and Children's audiobook production",
+      "Choose your narrator with the right tone and voice for your genre",
+      "Dedicated category and keyword optimization for global reach"
     ],
     "process": [
       {
@@ -1078,70 +1159,66 @@ export const SERVICES: ServiceItem[] = [
     "whyChoose": [
       "Professional voice talent matched to your genre",
       "Studio-quality recording and audio mastering",
-      "Published on ACX, Findaway, Audible, and more",
-      "Chapter-by-chapter file delivery",
-      "Audible, Apple Podcasts, and Spotify ready"
+      "Published on ACX, Audible, Kobo, and Spotify",
+      "Extensive quality assurance process",
+      "Friendly support for both new and seasoned authors"
     ],
-    "examples": [
-      {
-        "title": "Thriller Audiobook",
-        "desc": "A 10-hour thriller narrated by a professional voice actor. 5,000+ listens on Audible in the first month."
-      },
-      {
-        "title": "Self-Help Audiobook",
-        "desc": "A 6-hour self-help book narrated with warmth and authority. Consistent 4.8 star ratings."
-      },
-      {
-        "title": "Memoir Audiobook",
-        "desc": "A memoir read with emotional depth. Author's own story brought to life by a skilled narrator."
-      }
-    ],
-    "results": [
-      "150+ audiobooks produced",
-      "5,000+ average listens per title",
-      "4.7 star average audio rating",
-      "All major platforms covered"
-    ],
-    "faq": [
-      {
-        "q": "How long does production take?",
-        "a": "A 50,000-word book (about 5 hours) takes 3-4 weeks from narrator selection to final delivery."
-      },
-      {
-        "q": "Can I choose the narrator?",
-        "a": "Yes. We provide 3 narrator samples for your approval. You choose the voice that matches your vision."
-      },
-      {
-        "q": "Do I keep the audio rights?",
-        "a": "Yes. You own the audio files and can distribute them anywhere. We just help you produce and publish."
-      }
-    ],
+    "examples": [],
+    "results": [],
+    "faq": [],
     "relatedServices": [
       "book-cover-design",
       "social-media-marketing",
-      "ebook-publishing",
+      "author-website",
       "self-publishing"
     ]
   },
   {
     "slug": "author-website",
     "title": "Author Website",
-    "tagline": "Your professional home on the internet.",
-    "category": "Book Marketing",
+    "tagline": "Author Website Development Services That Strengthen Your Online Author Identity",
+    "category": "Author Website",
     "img": "/svc-author-website.webp",
+    "metaTitle": "Author Website Development Services | Beyond Book Publishing",
+    "metaDesc": "Author website development services that reflect your voice, showcase your books, and convert visitors into loyal readers across every screen and search engine.",
     "gallery": [
       "/svc-author-website.webp",
       "/gal-web-2.webp",
       "/gal-web-3.webp",
       "/service-marketing.webp"
     ],
-    "description": "Every serious author needs a professional website. We design and build a stunning author site that showcases your books, bio, blog, and contact form - optimized for SEO so readers can find you on Google.",
+    "description": "Your website is often the first impression readers, agents, and media contacts have of you. A slow, generic site costs you trust and sales. Beyond Book Publishing builds author-focused websites that reflect your voice, showcase your work, and convert visitors into loyal readers.",
+    "editorialContent": {
+      "eyebrow": "Author Website",
+      "h1": "Author Website Development Services That Strengthen Your Online Author Identity",
+      "leadParagraphs": [
+        "Your website is often the first impression readers, agents, and media contacts have of you. A slow, generic site costs you trust and sales. Beyond Book Publishing builds author-focused websites that reflect your voice, showcase your work, and convert visitors into loyal readers."
+      ],
+      "sections": [
+        {
+          "heading": "Turning Your Author Vision Into a Digital Experience Readers Remember",
+          "headingLevel": "h2",
+          "paragraphs": [
+            "Your website is the hub of your author brand, where search engines find you, readers connect with your story, media professionals decide to feature you, and book buyers take that final step.",
+            "At Beyond Book Publishing, we build author platforms rooted in your genre, audience, and publishing goals, with every design and content decision made to serve your readers and boost your visibility. Whether you are launching a debut, refreshing ahead of a new series, or starting from scratch, our publishing knowledge and digital expertise give your online presence the foundation it deserves."
+          ]
+        },
+        {
+          "heading": "From Manuscript to Market: Author Websites We Have Brought to Life",
+          "headingLevel": "h2",
+          "paragraphs": [
+            "The measure of any web development team is the quality and diversity of the work they produce. We have developed author websites for debut novelists, established non-fiction voices, children's book authors, memoirists, and genre fiction writers across multiple markets.",
+            "Each project begins with a deep understanding of the author's readership and brand direction, and ends with a site that performs beautifully across every screen and search engine."
+          ]
+        }
+      ]
+    },
     "benefits": [
-      "Custom design that matches your brand",
-      "Mobile-responsive and fast-loading",
-      "SEO-optimized from day one",
-      "Book showcase with buy links",
-      "Blog, contact form, and newsletter signup"
+      "Custom author-focused design rooted in your genre and audience",
+      "Fast, mobile-responsive performance across every screen",
+      "Built for search engine visibility and media credibility",
+      "Showcases your books, story, and brand direction",
+      "Designed to convert visitors into loyal readers"
     ],
     "process": [
       {
@@ -1172,66 +1249,82 @@ export const SERVICES: ServiceItem[] = [
       "Book showcase with buy links, reviews, and sample chapters",
       "Blog, contact form, and newsletter signup included"
     ],
-    "examples": [
-      {
-        "title": "Author Portfolio Site",
-        "desc": "A 5-page author website with book gallery, bio, blog, and contact form. Now ranks #1 for author's name."
-      },
-      {
-        "title": "Series Landing Page",
-        "desc": "A dedicated landing page for a 3-book fantasy series. Features character profiles and world-building content."
-      },
-      {
-        "title": "Coaching + Books",
-        "desc": "An author website with a book store and coaching services. Generated $15K in coaching leads in 3 months."
-      }
-    ],
-    "results": [
-      "200+ author websites built",
-      "100% mobile-responsive",
-      "Page 1 Google rankings for 80% of clients",
-      "Average 3-week build time"
-    ],
-    "faq": [
-      {
-        "q": "Do I own the website?",
-        "a": "Yes. You own the domain, design, and all content. We can transfer it to your hosting or manage it for you."
-      },
-      {
-        "q": "Can I update it myself?",
-        "a": "Yes. We build on platforms that make it easy for you to add blog posts, books, and photos."
-      },
-      {
-        "q": "Will it show up on Google?",
-        "a": "Yes. We build with SEO best practices so your site ranks for your name and book titles."
-      }
-    ],
+    "examples": [],
+    "results": [],
+    "faq": [],
     "relatedServices": [
       "book-cover-design",
       "social-media-marketing",
-      "book-trailer",
+      "audiobook-production",
       "self-publishing"
     ]
   },
   {
     "slug": "social-media-marketing",
-    "title": "Social Media Marketing",
-    "tagline": "Build your author brand where readers live.",
+    "title": "Book Marketing",
+    "tagline": "Book Marketing Services That Turn Authors Into Recognized Brands",
     "category": "Book Marketing",
     "img": "/service-marketing.webp",
+    "metaTitle": "Book Marketing & Social Media Promotion Services | Beyond Book Publishing",
+    "metaDesc": "Custom book marketing services, Amazon Kindle book promotion, SEO, email marketing, book PR, and social media campaigns that turn authors into recognized brands.",
     "gallery": [
       "/service-marketing.webp",
       "/gal-social-2.webp",
       "/gal-social-3.webp",
       "/svc-author-website.webp"
     ],
-    "description": "We manage your author presence on Facebook, Instagram, TikTok (BookTok), and X - creating scroll-stopping content that builds your following, drives book sales, and turns readers into fans.",
+    "description": "Completing the book manuscript and publishing it on Amazon KDP is only the first step—then comes the digital marketing of your book. Strategic promotion and Custom Book Marketing Services turn the table in your favor.",
+    "editorialContent": {
+      "eyebrow": "Book Marketing",
+      "h1": "Book Marketing Services That Turn Authors Into Recognized Brands",
+      "leadParagraphs": [
+        "Completing the book manuscript and publishing it on Amazon KDP is supposed to be the first step, and then comes the digital marketing of your book. Strategic promotion and book marketing is something your book needs soon after publishing. Even exceptional books may go unnoticed when someone publishes them—because publishing only helps you submit the book on digital platforms, while what makes your book sell is Custom Book Marketing Services that turn the table in your favor.",
+        "Author visibility is something that you might be looking for. There are many authors who look around for custom book marketing services and book marketing campaign services because they have already published their books. We offer our custom Amazon book marketing services to refine your presence and generate interest through targeted promotion campaigns based on the right keyword research. Online author presence and personal branding are the most important features of Kindle Book Promotion. As your marketing agency, we ensure you stand apart from the competition."
+      ],
+      "sections": [
+        {
+          "heading": "Professional Book Marketing Company to Grow Your Audience and Book Sales",
+          "headingLevel": "h2",
+          "paragraphs": [
+            "Every successful campaign begins with a clear Social Media Book Marketing plan. As a professional book marketing company, any service should take the time to understand the scope and target audience of the book and genre specifically. Our Author Branding Services approach combines audience research, accurate book positioning, and a proper promotion plan."
+          ]
+        },
+        {
+          "heading": "Book Visibility Services and Results Dependence",
+          "headingLevel": "h2",
+          "paragraphs": [
+            "For your book SEO marketing, you will work directly with marketing specialists who explain your marketing strategy clearly. Email Marketing for Authors is at your disposal, and we offer proper timelines along with strategic platform selection. Influencer book marketing is also an option these days for authors who want to promote their book. We also handle press releases for books, knowing it requires a collaborative process.",
+            "Our book PR services team assesses your manuscript's strengths first, and only then do we pinpoint your most important and promising reader segments. Digital Book Marketing results in genuine readers actually finding your work and is directly connected to global book promotion. We perform book marketing by devising a book advertising campaign plan that helps generate buzz following book publishing."
+          ]
+        },
+        {
+          "heading": "Hire Book Marketing Services With a Clear Vision and Bespoke Strategy",
+          "headingLevel": "h2",
+          "paragraphs": [
+            "Content marketing for authors is a very important and delicate process. The service writes articles, blogs, and press releases for the best ranking. Every author's marketing needs are different, as is every book distribution strategy. We make sure that social media promotion is included in the marketing service you choose.",
+            "Social Media Marketing Services start with a consultation before recommending a strategy. Any social media marketing agency has to look at your genre, your existing platform, and your motives to shape a strategy that actually fits. When you hire book marketing services with our team, you get a campaign built with fair pricing and a very clear project scope. A social media marketing company has to build trust and turn casual buyers into loyal followers. Great social media management companies today know that visibility alone does not create lasting connections, and they work to boost return on investment.",
+            "Great social media marketing services also recognize that reader engagement shouldn't end after the final page. As a social media content marketing service, we bridge this gap by creating email sequences that deliver custom and unique content."
+          ]
+        },
+        {
+          "heading": "Why Social Media Marketing on Instagram Matters",
+          "headingLevel": "h3",
+          "paragraphs": [],
+          "bulletIntro": "A well-marketed Instagram can:",
+          "bullets": [
+            "Shape a global reach of millions of potential readers",
+            "Build hype and boost book sales",
+            "Get you a great rank on Kindle & other platforms"
+          ]
+        }
+      ]
+    },
     "benefits": [
-      "Content creation across all major platforms",
-      "BookTok and Instagram Reels strategy",
-      "Targeted paid ad campaigns",
-      "Community engagement and replies",
-      "Monthly analytics and reporting"
+      "Custom Amazon KDP and Kindle Book Promotion campaigns",
+      "Book SEO, keyword research, and global digital book marketing",
+      "Social Media Book Marketing, Instagram promotion, and influencer outreach",
+      "Email Marketing for Authors, press releases, and book PR services",
+      "Transparent campaign pricing with clear project scope"
     ],
     "process": [
       {
@@ -1256,51 +1349,20 @@ export const SERVICES: ServiceItem[] = [
       }
     ],
     "whyChoose": [
-      "Content creation for Facebook, Instagram, TikTok, X, and LinkedIn",
-      "BookTok and Instagram Reels strategy for viral reach",
-      "Targeted paid ad campaigns for book launches",
-      "Community engagement and reader replies",
-      "Monthly analytics and growth reports"
+      "Custom Amazon book marketing & keyword research",
+      "Book SEO, PR press releases, and content marketing",
+      "Social Media & Instagram marketing to boost Kindle rankings",
+      "Dedicated email marketing sequences for lasting reader engagement",
+      "Fair pricing with clear project scope"
     ],
-    "examples": [
-      {
-        "title": "BookTok Launch",
-        "desc": "A romance novel's BookTok campaign generated 2M+ views and 15,000 book sales in the first month."
-      },
-      {
-        "title": "Instagram Reels",
-        "desc": "An author's Reels strategy grew their following from 500 to 50,000 in 6 months with consistent book content."
-      },
-      {
-        "title": "Facebook Ads",
-        "desc": "A targeted Facebook ad campaign for a business book. $2,000 ad spend generated $18,000 in book sales."
-      }
-    ],
-    "results": [
-      "300+ authors managed on social media",
-      "2M+ average views per BookTok campaign",
-      "500K+ average new followers per client",
-      "$15M+ in book sales driven by social campaigns"
-    ],
-    "faq": [
-      {
-        "q": "Which platforms do you cover?",
-        "a": "Facebook, Instagram, TikTok (BookTok), X (Twitter), LinkedIn, and Pinterest. We focus on the platforms that work best for your genre."
-      },
-      {
-        "q": "Do you create the content?",
-        "a": "Yes. We create graphics, captions, Reels, and video clips. You just review and approve."
-      },
-      {
-        "q": "How do you measure success?",
-        "a": "We provide monthly analytics reports tracking followers, engagement, website clicks, and book sales."
-      }
-    ],
+    "examples": [],
+    "results": [],
+    "faq": [],
     "relatedServices": [
-      "book-trailer",
-      "author-website",
       "book-cover-design",
-      "audiobook-production"
+      "author-website",
+      "audiobook-production",
+      "book-trailer"
     ]
   },
   {

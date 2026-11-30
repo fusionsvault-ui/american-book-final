@@ -67,7 +67,7 @@ export const Home: React.FC = () => {
       "Are you frustrated with waiting for approvals?",
       "As a publisher, do you know what to do next?"
     ],
-    phone: cms.hero_phone || "+1 (800) 555-0199",
+    phone: cms.hero_phone || cms.phone_number || "+1 (800) 555-0199",
     ratingText: cms.hero_ratingText || "Rated 9.1 out of 10",
     ratingCount: cms.hero_ratingCount || "3,428"
   };

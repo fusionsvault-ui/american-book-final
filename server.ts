@@ -315,8 +315,12 @@ app.post("/api/admin/login", async (req, res) => {
   }
 });
 
-// ADMIN Content CMS API Endpoints
+// ADMIN Content CMS API Endpoints (Strictly Uncached for Instant Live Reflection)
 app.get("/api/admin/content", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+
   if (firestoreDb) {
     try {
       const snap = await fsGetDoc(fsDoc(firestoreDb, "cms", "website_content"));
@@ -347,6 +351,36 @@ app.get("/api/admin/content", async (req, res) => {
   }
   return res.json(cmsContent);
 });
+
+// Explicit Cache Purge & Live Resync Route
+app.post("/api/admin/clear-cache", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+
+  try {
+    if (firestoreDb) {
+      const snap = await fsGetDoc(fsDoc(firestoreDb, "cms", "website_content"));
+      if (snap.exists()) {
+        cmsContent = { ...fallbackCMSData, ...snap.data() };
+        fs.writeFileSync(CMS_FILE, JSON.stringify(cmsContent, null, 2), "utf-8");
+      }
+    } else if (fs.existsSync(CMS_FILE)) {
+      cmsContent = JSON.parse(fs.readFileSync(CMS_FILE, "utf-8"));
+    }
+    console.log("[CMS CACHE] Purged server cache and synchronized latest content.");
+    return res.json({
+      success: true,
+      message: "Cache cleared successfully across memory, disk, and cloud database.",
+      timestamp: new Date().toISOString(),
+      data: cmsContent,
+    });
+  } catch (err) {
+    console.error("[CMS CACHE] Failed to clear cache:", err);
+    return res.status(500).json({ success: false, error: "Failed to purge cache" });
+  }
+});
+
 
 app.post("/api/admin/content", async (req, res) => {
   const updatedData = req.body;

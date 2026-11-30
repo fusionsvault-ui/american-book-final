@@ -186,14 +186,14 @@ export const HeaderNav: React.FC = () => {
 
           {/* Right Cta Buttons */}
           <div className="hidden lg:flex items-center gap-3 flex-shrink-0">
-            {cms.header_show_phone === true && Boolean(cms.header_phone?.trim()) && (
+            {cms.header_show_phone === true && Boolean((cms.header_phone?.trim() || cms.phone_number?.trim())) && (
               <a
-                href={`tel:${cms.header_phone.replace(/\s/g, "")}`}
+                href={`tel:${(cms.header_phone || cms.phone_number || "").replace(/\s/g, "")}`}
                 className="flex items-center gap-1.5 text-sm font-semibold text-navy hover:text-gold transition-colors"
                 id="header-phone-link"
               >
                 <Phone className="w-4 h-4 text-gold" />
-                {cms.header_phone}
+                {cms.header_phone || cms.phone_number}
               </a>
             )}
             <button
@@ -275,14 +275,14 @@ export const HeaderNav: React.FC = () => {
 
               {/* Call + Action Buttons on phone menu */}
               <div className="pt-3 border-t border-gray-100 space-y-2">
-                {cms.header_show_phone === true && Boolean(cms.header_phone?.trim()) && (
+                {cms.header_show_phone === true && Boolean((cms.header_phone?.trim() || cms.phone_number?.trim())) && (
                   <a
-                    href={`tel:${cms.header_phone.replace(/\s/g, "")}`}
+                    href={`tel:${(cms.header_phone || cms.phone_number || "").replace(/\s/g, "")}`}
                     className="flex items-center justify-center gap-2 w-full border-2 border-navy text-navy font-bold text-sm py-3 rounded-md hover:bg-navy/5 transition-colors"
                     id="mobile-header-phone-link"
                   >
                     <Phone className="w-4 h-4 text-gold" />
-                    {cms.header_phone}
+                    {cms.header_phone || cms.phone_number}
                   </a>
                 )}
                 <button
