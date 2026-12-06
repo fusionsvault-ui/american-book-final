@@ -81,17 +81,22 @@ export const HeaderNav: React.FC = () => {
     setActiveDropdown(null);
   }, [location]);
 
-  // Dynamic Navigation Links from CMS, strictly guaranteeing Home is first, then About Us, then others
+  // Dynamic Navigation Links from CMS, strictly guaranteeing Home is first, then About Us, then others, and replacing Testimonials with FAQ
   const effectiveNavLinks = useMemo(() => {
     let rawLinks = NAV_LINKS;
     if (cms?.nav_links && cms.nav_links.length > 0) {
       rawLinks = cms.nav_links.map((link) => {
+        const isTestimonials =
+          link.label.trim().toLowerCase() === "testimonials" ||
+          link.href.trim().toLowerCase() === "/testimonials";
+        const normalizedLabel = isTestimonials ? "FAQ" : link.label;
+        const normalizedHref = isTestimonials ? "/faq" : link.href;
         const defaultMatch = NAV_LINKS.find(
-          (nl) => nl.label.trim().toLowerCase() === link.label.trim().toLowerCase()
+          (nl) => nl.label.trim().toLowerCase() === normalizedLabel.trim().toLowerCase()
         );
         return {
-          label: link.label,
-          href: link.href,
+          label: normalizedLabel,
+          href: normalizedHref,
           dropdown: defaultMatch?.dropdown,
         };
       });

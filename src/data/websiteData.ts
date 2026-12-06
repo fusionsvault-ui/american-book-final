@@ -15,19 +15,19 @@ export const TESTIMONIALS: TestimonialItem[] = [
     quote: "Working with Beyond Book Publishing was a transformative experience. They brought my story to life with an elegance and precision I couldn't have achieved on my own. Retaining 100% of my royalties made all the difference.",
     name: "Sarah Johnson",
     title: "Bestselling Memoir Author",
-    avatar: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=150&h=150"
+    avatar: "/author-2.webp"
   },
   {
     quote: "The ghostwriting team at Beyond Book Publishing was extraordinarily professional and captured my authentic leadership voice. My business strategy book hit the Amazon Top 10 Bestseller list within three weeks of launch.",
     name: "Michael Rodriguez",
     title: "CEO & Bestselling Author",
-    avatar: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=150&h=150"
+    avatar: "/author-1.webp"
   },
   {
     quote: "From initial concept outline to global distribution across IngramSpark and Amazon KDP, every phase was transparent and stress-free. Beyond Book Publishing is the benchmark for modern author-first publishing.",
     name: "Jennifer Lee",
     title: "Fiction & Sci-Fi Novelist",
-    avatar: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&q=80&w=150&h=150"
+    avatar: "/author-6.webp"
   }
 ];
 
@@ -44,63 +44,198 @@ export const TEAM_MEMBERS: TeamMemberItem[] = [
   {
     name: "Jonathan M. Blake",
     role: "Founder & Executive Director",
-    img: "https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&q=80&w=300&h=300",
+    img: "/author-1.webp",
     bio: "20+ years steering publishing operations across Manhattan houses and modern author-first imprints. Champion of 100% author royalties."
   },
   {
     name: "Sarah E. Collins",
     role: "Head of Ghostwriting Guild",
-    img: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=300&h=300",
+    img: "/author-2.webp",
     bio: "NYT bestselling ghostwriter with 80+ commercially published fiction and non-fiction titles under NDA."
   },
   {
     name: "Marcus D. Wright",
     role: "Senior Editorial Director",
-    img: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=300&h=300",
+    img: "/author-3.webp",
     bio: "Former senior acquisitions editor guiding manuscripts from developmental structuring to pristine line precision."
   },
   {
     name: "Amanda R. Foster",
     role: "Global Distribution Strategist",
-    img: "https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&q=80&w=300&h=300",
+    img: "/author-4.webp",
     bio: "Architect of worldwide print, digital, and library catalogue distribution networks spanning 40,000+ retail outlets."
   },
   {
     name: "Daniel H. Torres",
     role: "Creative Director & Cover Lead",
-    img: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&q=80&w=300&h=300",
+    img: "/author-5.webp",
     bio: "Award-winning book cover art director featured in Publishers Weekly, Shelf Awareness, and Book Riot."
   },
   {
     name: "Lisa C. Nguyen",
     role: "Author Success Manager",
-    img: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=300&h=300",
+    img: "/author-6.webp",
     bio: "Dedicated concierge ensuring seamless chapter delivery milestones, transparent revisions, and stress-free launch execution."
   }
 ];
 
 export const PORTFOLIO_BOOKS: PortfolioBookItem[] = [
-  { img: "/book-cover-1.webp", title: "The Silent Witness", author: "Eleanor Vance", genre: "True Crime", rating: "4.9", year: "2024" },
-  { img: "/book-cover-2.webp", title: "Golden Hour", author: "Amelia Rose", genre: "Romance", rating: "4.8", year: "2024" },
-  { img: "/book-cover-3.webp", title: "The Dragon's Blade", author: "Lara Vance", genre: "Fantasy", rating: "4.9", year: "2023" },
-  { img: "/book-cover-4.webp", title: "The Sundered Dawn", author: "Ava Reid", genre: "Biblical", rating: "4.7", year: "2023" },
-  { img: "/book-cover-5.webp", title: "Rising Sun", author: "Kaizen Moore", genre: "Human Resources", rating: "4.8", year: "2024" },
-  { img: "/book-cover-6.webp", title: "The Final Act", author: "Elara Stone", genre: "Illustration", rating: "4.9", year: "2023" },
-  { img: "/book-cover-7.webp", title: "Shadow Protocol", author: "J.R. Black", genre: "Real Estate", rating: "4.8", year: "2024" },
-  { img: "/book-cover-8.webp", title: "Nightfall Manor", author: "D. Thorne", genre: "Fantasy", rating: "4.7", year: "2023" },
-  { img: "/book-cover-1.webp", title: "Crown of Embers", author: "M.K. Davis", genre: "Fantasy", rating: "4.9", year: "2024" },
-  { img: "/book-cover-2.webp", title: "Midnight in Manhattan", author: "Clara Bell", genre: "Romance", rating: "4.8", year: "2024" },
-  { img: "/book-cover-3.webp", title: "Dust & Thunder", author: "Tom Rider", genre: "Illustration", rating: "4.7", year: "2023" },
-  { img: "/book-cover-4.webp", title: "The Evidence Board", author: "Sara Hill", genre: "True Crime", rating: "4.8", year: "2024" },
-  { img: "/book-cover-5.webp", title: "Sunrise Over America", author: "L. Foster", genre: "Memoir", rating: "4.9", year: "2024" },
-  { img: "/book-cover-6.webp", title: "Beyond the Rings", author: "A. Turing", genre: "Biblical", rating: "4.8", year: "2023" },
-  { img: "/book-cover-7.webp", title: "Storm Caller", author: "Y. Tanaka", genre: "Fantasy", rating: "4.7", year: "2023" },
-  { img: "/book-cover-8.webp", title: "The Last Grave", author: "C. Rivera", genre: "True Crime", rating: "4.8", year: "2024" },
-  { img: "/book-cover-1.webp", title: "Dead Reckoning", author: "P. Stone", genre: "Human Resources", rating: "4.9", year: "2024" },
-  { img: "/book-cover-3.webp", title: "Ember & Ash", author: "W. James", genre: "Fantasy", rating: "4.8", year: "2023" }
+  // Children's Books (14 Unique Covers — Picture Books, Personalized Adventures & Early Readers)
+  { img: "/books/kids-book-7.webp", title: "The Brave Little Explorer", author: "Hannah Brooks", genre: "Children's Books", rating: "4.9", year: "2026" },
+  { img: "/books/kids-book-8.webp", title: "Benny's Big Ocean Voyage", author: "Oliver Bennett", genre: "Children's Books", rating: "4.9", year: "2026" },
+  { img: "/books/new-book-9.webp", title: "Captain Green and the Plastic Scene", author: "Evelyn Doodles & Danny Deeptown", genre: "Children's Books", rating: "4.9", year: "2026" },
+  { img: "/books/new-book-11.webp", title: "The Night Visitor: Animals Found in My Yard", author: "Susan Martin", genre: "Children's Books", rating: "4.9", year: "2026" },
+  { img: "/books/kids-book-1.webp", title: "Goodnight Little Star", author: "Clara Holloway", genre: "Children's Books", rating: "4.9", year: "2026" },
+  { img: "/books/kids-book-2.webp", title: "Mia the Forest Explorer", author: "Hannah Brooks", genre: "Children's Books", rating: "4.9", year: "2026" },
+  { img: "/books/kids-book-3.webp", title: "Barnaby Blast Off!", author: "Sara Lee & Leo Lynx", genre: "Children's Books", rating: "4.8", year: "2026" },
+  { img: "/books/kids-book-4.webp", title: "Coral Reef Wonders", author: "Maya Lin", genre: "Children's Books", rating: "4.9", year: "2026" },
+  { img: "/books/kids-book-5.webp", title: "The Secret Oak Treehouse", author: "Oliver Bennett", genre: "Children's Books", rating: "4.9", year: "2026" },
+  { img: "/books/kids-book-6.webp", title: "My First Animal Adventure", author: "Emily Parker", genre: "Children's Books", rating: "4.8", year: "2026" },
+  { img: "/children-cover-1.webp", title: "The Little Star Catcher", author: "Nora Evans", genre: "Children's Books", rating: "4.9", year: "2025" },
+  { img: "/children-cover-2.webp", title: "Adventures in Whisper Woods", author: "Lucas Gray", genre: "Children's Books", rating: "4.8", year: "2025" },
+  { img: "/children-cover-3.webp", title: "Professor Paws' Big Day", author: "Chloe Adams", genre: "Children's Books", rating: "4.8", year: "2025" },
+  { img: "/children-cover-4.webp", title: "The Rainbow Balloon", author: "Sophia Carter", genre: "Children's Books", rating: "4.9", year: "2025" },
+
+  // Memoir & Biography (5 Unique Covers)
+  { img: "/books/new-book-3.webp", title: "Coming to Africa: Historical Figures in the Founding of Liberia", author: "Gbitee Doryen Gbitee", genre: "Memoir & Biography", rating: "4.9", year: "2026" },
+  { img: "/book-cover-6.webp", title: "Rise Above Wilderness", author: "Kenneth Smith", genre: "Memoir & Biography", rating: "4.9", year: "2025" },
+  { img: "/assets/literary-BrcDpQdZ.webp", title: "The Quiet Keeper", author: "Elara Vance", genre: "Memoir & Biography", rating: "4.9", year: "2025" },
+  { img: "/genre-memoir-1.webp", title: "Sunrise Over America", author: "Linda Foster", genre: "Memoir & Biography", rating: "4.9", year: "2025" },
+  { img: "/genre-memoir.webp", title: "Footsteps Home", author: "Arthur Mercer", genre: "Memoir & Biography", rating: "4.8", year: "2025" },
+
+  // Romance (5 Unique Covers)
+  { img: "/books/romance-book-1.webp", title: "Autumn Letters in Paris", author: "Clara Bell", genre: "Romance", rating: "4.9", year: "2026" },
+  { img: "/books/new-book-4.webp", title: "Tomorrow Never Comes (Vol. 1 & 2)", author: "Larry Bynum", genre: "Romance", rating: "4.9", year: "2026" },
+  { img: "/assets/hero-3-DOROJ8Qu.webp", title: "Golden Hour", author: "Amelia Rose", genre: "Romance", rating: "4.8", year: "2025" },
+  { img: "/genre-romance-1.webp", title: "Midnight in Manhattan", author: "Clara Bell", genre: "Romance", rating: "4.8", year: "2025" },
+  { img: "/genre-romance.webp", title: "Letters Across Autumn", author: "Julianne Hart", genre: "Romance", rating: "4.8", year: "2025" },
+
+  // Fantasy (6 Unique Covers)
+  { img: "/assets/hero-2-CMx4LXdS.webp", title: "The Dragon's Blade", author: "Elara Vance", genre: "Fantasy", rating: "4.9", year: "2025" },
+  { img: "/book-cover-1.webp", title: "The Way of the Nameless", author: "Graham Douglass", genre: "Fantasy", rating: "4.9", year: "2025" },
+  { img: "/book-cover-2.webp", title: "The Lord of the Lost", author: "Susan Dawson", genre: "Fantasy", rating: "4.9", year: "2025" },
+  { img: "/genre-fantasy-1.webp", title: "Crown of Embers", author: "M.K. Davis", genre: "Fantasy", rating: "4.9", year: "2025" },
+  { img: "/genre-fantasy-2.webp", title: "Storm Caller", author: "Yuki Tanaka", genre: "Fantasy", rating: "4.8", year: "2025" },
+  { img: "/genre-western-1.webp", title: "The Sundown Trail", author: "J.M. Cooper", genre: "Fantasy", rating: "4.8", year: "2025" },
+
+  // Sci-Fi (4 Unique Covers)
+  { img: "/books/new-book-5.webp", title: "Colonizing a New World (Vol. 3)", author: "Edyth Conrad", genre: "Sci-Fi", rating: "4.9", year: "2026" },
+  { img: "/assets/beasts-DBDRH50F.webp", title: "The Sundered Dawn: No Escape", author: "Ava Reid", genre: "Sci-Fi", rating: "4.9", year: "2025" },
+  { img: "/genre-scifi-1.webp", title: "Beyond the Rings", author: "Alan Turing", genre: "Sci-Fi", rating: "4.8", year: "2025" },
+  { img: "/assets/scifi-u55kilzw.webp", title: "Orbital Horizon", author: "David Chen", genre: "Sci-Fi", rating: "4.8", year: "2025" },
+
+  // Non-Fiction (5 Unique Covers)
+  { img: "/books/new-book-6.webp", title: "The Moral Superiority of Liberty", author: "Jim Cardoza", genre: "Non-Fiction", rating: "4.9", year: "2026" },
+  { img: "/books/new-book-7.webp", title: "Knowledge to Power: Overcoming Addiction", author: "Kal Rissman", genre: "Non-Fiction", rating: "4.9", year: "2026" },
+  { img: "/book-cover-8.webp", title: "The Power of Now", author: "William Lakes", genre: "Non-Fiction", rating: "4.8", year: "2025" },
+  { img: "/genre-hr.webp", title: "People First Culture", author: "Rachel Adams", genre: "Non-Fiction", rating: "4.8", year: "2025" },
+  { img: "/genre-real-estate.webp", title: "Smart Property Blueprint", author: "Marcus Vance", genre: "Non-Fiction", rating: "4.8", year: "2025" },
+
+  // Biblical (3 Unique Covers)
+  { img: "/books/new-book-8.webp", title: "Finding Hope and Purpose in All Circumstances", author: "Christopher D. Lewis", genre: "Biblical", rating: "4.9", year: "2026" },
+  { img: "/book-cover-4.webp", title: "A Stairway to Heaven", author: "Ken Adams", genre: "Biblical", rating: "4.9", year: "2025" },
+  { img: "/genre-biblical.webp", title: "Grace Through the Valley", author: "Daniel Cole", genre: "Biblical", rating: "4.9", year: "2025" },
+
+  // Illustration (5 Unique Covers)
+  { img: "/books/new-book-1.webp", title: "Skybound Adventures", author: "Beyond Book Studio", genre: "Illustration", rating: "4.9", year: "2026" },
+  { img: "/books/new-book-2.webp", title: "Lucy's Moonlit Lantern", author: "Beyond Book Studio", genre: "Illustration", rating: "4.9", year: "2026" },
+  { img: "/books/new-book-12.webp", title: "The Magical Unicorn Kingdom", author: "Beyond Book Studio", genre: "Illustration", rating: "4.9", year: "2026" },
+  { img: "/children-cover-5.webp", title: "Moonbeam Meadow", author: "Lily Harper", genre: "Illustration", rating: "4.8", year: "2025" },
+  { img: "/children-cover-6.webp", title: "The Curious Cloud", author: "Max Sterling", genre: "Illustration", rating: "4.8", year: "2025" },
+
+  // True Crime & Thrillers (9 Unique Covers)
+  { img: "/assets/hero-1-BCRMWL0r.webp", title: "The Silent Witness", author: "Eleanor Vance", genre: "True Crime", rating: "4.9", year: "2025" },
+  { img: "/genre-truecrime-1.webp", title: "The Evidence Board", author: "Ava Reid", genre: "True Crime", rating: "4.8", year: "2025" },
+  { img: "/genre-thriller-1.webp", title: "Capitol Secrets", author: "Alex Thorne", genre: "True Crime", rating: "4.9", year: "2025" },
+  { img: "/book-cover-5.webp", title: "Deadly Warehouse", author: "Jamie Willson", genre: "True Crime", rating: "4.8", year: "2025" },
+  { img: "/book-cover-3.webp", title: "Fear Forest", author: "Jimmy Green", genre: "True Crime", rating: "4.8", year: "2025" },
+  { img: "/book-cover-7.webp", title: "The Last of Us", author: "Mara Franzis", genre: "True Crime", rating: "4.8", year: "2025" },
+  { img: "/genre-horror-1.webp", title: "Echoes in the Mist", author: "Eleanor Vance", genre: "True Crime", rating: "4.9", year: "2025" },
+  { img: "/genre-horror-2.webp", title: "Grave's Embrace", author: "Eleanor Vance", genre: "True Crime", rating: "4.8", year: "2025" },
+  { img: "/genre-truecrime.webp", title: "Noir Confessions", author: "Carlos Rivera", genre: "True Crime", rating: "4.8", year: "2025" }
 ];
 
-export const PORTFOLIO_FILTERS: string[] = ["All", "Real Estate", "Fantasy", "Romance", "Biblical", "Human Resources", "Illustration", "True Crime", "Memoir"];
+export const PORTFOLIO_FILTERS: string[] = [
+  "All",
+  "Children's Books",
+  "Memoir & Biography",
+  "Romance",
+  "Fantasy",
+  "Sci-Fi",
+  "Non-Fiction",
+  "Biblical",
+  "Illustration",
+  "True Crime"
+];
+
+export interface FAQItem {
+  category: string;
+  question: string;
+  answer: string;
+}
+
+export const FAQ_ITEMS: FAQItem[] = [
+  {
+    category: "Royalties & Ownership",
+    question: "Do I keep 100% of my book royalties and copyright?",
+    answer: "Yes, 100%. Beyond Book Publishing operates on an author-first self-publishing model. We never claim ownership of your manuscript, never take a cut of your sales, and set up every publishing account and ISBN directly in your name."
+  },
+  {
+    category: "Royalties & Ownership",
+    question: "Is my book idea and manuscript kept confidential?",
+    answer: "Absolutely. Before any ghostwriting, editing, or consulting work begins, we execute a comprehensive service contract and a legally binding Non-Disclosure Agreement (NDA). Your personal details, ideas, and manuscripts remain strictly private."
+  },
+  {
+    category: "Writing & Ghostwriting",
+    question: "I only have a rough idea — can you still write my book?",
+    answer: "Yes. Many of our authors come to us with only a core concept, voice notes, or a rough outline. Our genre-matched writers conduct structured interviews, build a chapter-by-chapter roadmap, and draft your manuscript while keeping your authentic voice on every page."
+  },
+  {
+    category: "Writing & Ghostwriting",
+    question: "How do I stay involved during the writing process?",
+    answer: "We assign a dedicated account manager and deliver chapters on a clear milestone schedule. You review every chapter, provide feedback, and request revisions before we move forward so the finished book sounds unmistakably like you."
+  },
+  {
+    category: "Editing & Proofreading",
+    question: "Will your editors change my personal tone or writing style?",
+    answer: "Never. Our Book Editing and Proofreading service strengthens grammar, structure, clarity, and readability while preserving your signature voice and rhythm. Every suggestion is shared transparently via Track Changes so you remain in full creative control."
+  },
+  {
+    category: "Editing & Proofreading",
+    question: "What does Book Editing and Proofreading include?",
+    answer: "Our unified service covers structural review, sentence-level clarity and flow, grammar, spelling, punctuation, spacing consistency, and pre-submission quality checks so your book meets Amazon KDP and global retail approval standards."
+  },
+  {
+    category: "Publishing & Distribution",
+    question: "Which platforms will my book be published on?",
+    answer: "We publish across Amazon KDP (Kindle, Paperback, and Hardcover), Barnes & Noble, IngramSpark (reaching 40,000+ bookstores and libraries worldwide), Apple Books, Kobo, Google Play Books, and Lulu — plus Audible, ACX, and Spotify for audiobooks."
+  },
+  {
+    category: "Publishing & Distribution",
+    question: "How long does it take to publish my book?",
+    answer: "Once your edited manuscript and cover are finalized, digital and print setup typically goes live within 1 to 2 weeks, and once submitted to platforms, live listings usually appear within 48 to 72 hours. Full ghostwriting projects vary by length and follow an agreed upfront timeline."
+  },
+  {
+    category: "Children's Books & Covers",
+    question: "Do you provide custom illustrations for children's books?",
+    answer: "Yes! Our children's book team handles both age-appropriate writing and full-color custom illustrations—including character design, double-page spreads, and print-ready hardcover, paperback, and eBook layouts."
+  },
+  {
+    category: "Children's Books & Covers",
+    question: "Do I receive the source files for my cover design and manuscript?",
+    answer: "Yes. Upon completion, we deliver your print-ready PDFs, ePub files, high-resolution covers, and source files for your permanent records."
+  },
+  {
+    category: "Marketing & Pricing",
+    question: "Are there any hidden charges after signing up?",
+    answer: "No. Every deliverable, timeline, and investment is documented clearly in your upfront service agreement with zero concealed charges or surprise post-signup fees."
+  },
+  {
+    category: "Marketing & Pricing",
+    question: "Can you help market my book after it goes live?",
+    answer: "Yes. Our Book Marketing team creates tailored launch plans covering Amazon keyword and category optimization, social media and Instagram promotion, press releases, email sequences, author websites, and targeted visibility campaigns."
+  }
+];
 
 export const PRICING_PACKAGES: Record<string, PricingPackageItem[]> = {
   Writing: [
@@ -143,17 +278,17 @@ export const BLOG_POSTS: BlogPostItem[] = [
     authorRole: "Senior Publishing Strategists",
     date: "February 12, 2026",
     readTime: "9 min read",
-    img: "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&q=80&w=800&h=500",
+    img: "/service-publishing.webp",
     tags: ["Self-Publishing", "Amazon KDP", "Royalties", "IngramSpark"],
     content: `## The Modern Publishing Paradigm: You Own the Stage
 
 In traditional publishing, authors surrendered up to 88% of their royalties and spent 18 to 36 months waiting for gatekeepers to greenlight their manuscripts. In 2026, the author-first model pioneered by [Beyond Book Publishing](/about) has completely overturned this archaic status quo. Today, self-published authors earn up to 70% royalties on digital sales and up to 55% on print distribution, all while maintaining absolute intellectual property ownership.
 
-If you are beginning with a raw concept or need collaborative writing support, our [Professional Ghostwriting Services](/services/ghostwriting) can turn your rough notes into a completed manuscript ready for the market.
+If you are beginning with a raw concept or need collaborative writing support, our [Professional Ghostwriting Services](/services/ghost-writing) can turn your rough notes into a completed manuscript ready for the market.
 
 ### Step 1: Manuscript Polishing & Structural Integrity
 Before you invest in layout or marketing, your manuscript must achieve competitive commercial standards:
-- **Structural Blueprinting:** Ensure narrative tension, logical chapter transitions, and compelling value delivery with our [Comprehensive Book Editing & Proofreading](/services/editing).
+- **Structural Blueprinting:** Ensure narrative tension, logical chapter transitions, and compelling value delivery with our [Comprehensive Book Editing & Proofreading](/services/book-editing-and-proofreading).
 - **Copy Editing:** Align spelling, syntax, and punctuation with the Chicago Manual of Style.
 - **Format Verification:** Verify front matter (title page, copyright, dedication) and back matter (call to action, author bio, newsletter link).
 
@@ -161,7 +296,7 @@ Before you invest in layout or marketing, your manuscript must achieve competiti
 
 ### Step 2: The Visual Anchor: Cover & Interior Typesetting
 Readers process visual covers within 1.2 seconds. A successful self-published title requires:
-- Thumbnail legibility optimized for mobile search results through [Custom Book Cover Design](/services/cover-design).
+- Thumbnail legibility optimized for mobile search results through [Custom Book Cover Design](/services/book-cover-design).
 - Custom spine width calculation matching printer paper stock (white vs. cream).
 - Flawless interior typography with proportional margins, running headers, and drop caps.
 - See real examples of award-winning layouts in our [Published Titles Portfolio](/portfolio).
@@ -183,13 +318,13 @@ Learn the exact multi-platform setup in our companion guide: [Amazon KDP vs. Ing
     authorRole: "Head of Ghostwriting Guild",
     date: "February 4, 2026",
     readTime: "11 min read",
-    img: "https://images.unsplash.com/photo-1516979187457-637abb4f9353?auto=format&fit=crop&q=80&w=800&h=500",
+    img: "/images/svc-ghostwriting.webp",
     tags: ["Ghostwriting", "Author Strategy", "Voice Matching", "NDA"],
     content: `## Why Great Ideas Fail Without the Right Collaborative Partner
 
-Every year, thousands of visionary executives, physicians, memoirs, and fiction creators seek ghostwriting assistance. Yet nearly 40% experience buyer remorse due to poor voice capture, missed deadlines, or undisclosed AI-generated content. At [Beyond Book Publishing](/about), our [Professional Ghostwriting Services](/services/ghostwriting) pair you exclusively with seasoned guild writers with verifiable bestselling credits.
+Every year, thousands of visionary executives, physicians, memoirs, and fiction creators seek ghostwriting assistance. Yet nearly 40% experience buyer remorse due to poor voice capture, missed deadlines, or undisclosed AI-generated content. At [Beyond Book Publishing](/about), our [Professional Ghostwriting Services](/services/ghost-writing) pair you exclusively with seasoned guild writers with verifiable bestselling credits.
 
-For memoirs and personal journeys, our specialized [Biography & Memoir Writing](/services/biography) process captures sensitive life narratives with extraordinary emotional fidelity.
+For memoirs and personal journeys, our specialized [Biography & Memoir Writing](/services/autobiography-publishing) process captures sensitive life narratives with extraordinary emotional fidelity.
 
 ### 1. Evaluate Bestseller Credit History & Commercial Track Record
 Never hire a ghostwriter who cannot provide verified references of books published through recognized imprints or Amazon bestsellers. Ask for:
@@ -210,7 +345,7 @@ A genuine master ghostwriter does not write in their own voice; they become your
 Your ghostwriter must sign an all-inclusive Non-Disclosure Agreement (NDA) and Work-for-Hire agreement. At Beyond Book Publishing, all intellectual property, copyright filings, and future adaptation rights remain 100% in your name.
 
 ### 4. Milestone-Based Chapter Deliveries
-Never agree to pay 100% upfront without milestones. A healthy publishing schedule releases funding in structured phases: outline approval, first three chapters, midpoint draft, and final revised manuscript with full [Book Editing & Proofreading](/services/editing).
+Never agree to pay 100% upfront without milestones. A healthy publishing schedule releases funding in structured phases: outline approval, first three chapters, midpoint draft, and final revised manuscript with full [Book Editing & Proofreading](/services/book-editing-and-proofreading).
 
 > **Key Publishing Takeaway:** Your book is an enduring legacy. Review our transparent [Ghostwriting Packages & Pricing](/pricing) or [Book a Confidential Discovery Interview](/contact) to find your ideal collaborative writer.`
   },
@@ -224,13 +359,13 @@ Never agree to pay 100% upfront without milestones. A healthy publishing schedul
     authorRole: "Creative Director",
     date: "January 28, 2026",
     readTime: "8 min read",
-    img: "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=800&h=500",
+    img: "/images/svc-cover-design.webp",
     tags: ["Book Cover", "Design", "Typography", "Conversion"],
     content: `## The 1.2-Second Impulse Window
 
-The adage "don't judge a book by its cover" is completely ignored by online book shoppers. On Amazon and Apple Books, your cover appears as a 120-pixel thumbnail alongside dozens of competitors. If your visual hierarchy fails, your manuscript will never be opened. Our team provides bespoke [Custom Book Cover Design](/services/cover-design) engineered specifically for commercial conversion.
+The adage "don't judge a book by its cover" is completely ignored by online book shoppers. On Amazon and Apple Books, your cover appears as a 120-pixel thumbnail alongside dozens of competitors. If your visual hierarchy fails, your manuscript will never be opened. Our team provides bespoke [Custom Book Cover Design](/services/book-cover-design) engineered specifically for commercial conversion.
 
-Once your cover is perfected, ensure digital format compatibility with our [eBook Formatting & Conversion](/services/ebook) and physical jacket wraps through [Print-on-Demand Solutions](/services/print-demand).
+Once your cover is perfected, ensure digital format compatibility with our [eBook Publishing](/services/ebook-publishing) and physical jacket wraps through [Self Publishing Solutions](/services/self-publishing).
 
 ### The Three Visual Pillars of Commercial Book Covers:
 1. **The Single Focal Anchor:** Novice designers clutter the canvas with multiple elements. Bestselling covers select ONE dominant visual hero: a high-contrast figure, a bespoke emblem, or a bold typographic treatment.
@@ -254,13 +389,13 @@ Beyond Book Publishing ensures that your jacket wrap includes calculated spine w
     authorRole: "Editorial Director",
     date: "January 20, 2026",
     readTime: "10 min read",
-    img: "https://images.unsplash.com/photo-1457369804613-52c61a468e7d?auto=format&fit=crop&q=80&w=800&h=500",
+    img: "/images/svc-proofreading.webp",
     tags: ["Editing", "Developmental Editing", "Proofreading", "Manuscript"],
     content: `## Why Submitting an Unedited Manuscript Is Author Career Suicide
 
-Editing is not a single generic broom that sweeps away typos. It is a three-tiered architectural renovation. Investing in the wrong stage out of sequence is the fastest way to waste thousands of dollars. At [Beyond Book Publishing](/about), our [Comprehensive Book Editing & Proofreading](/services/editing) guarantees that each phase is executed by genre-specific editorial veterans.
+Editing is not a single generic broom that sweeps away typos. It is a three-tiered architectural renovation. Investing in the wrong stage out of sequence is the fastest way to waste thousands of dollars. At [Beyond Book Publishing](/about), our [Comprehensive Book Editing & Proofreading](/services/book-editing-and-proofreading) guarantees that each phase is executed by genre-specific editorial veterans.
 
-If you find that structural holes require substantial rewriting, our [Professional Ghostwriting Services](/services/ghostwriting) can step in to co-craft the necessary narrative sequences.
+If you find that structural holes require substantial rewriting, our [Professional Ghostwriting Services](/services/ghost-writing) can step in to co-craft the necessary narrative sequences.
 
 ### Tier 1: Developmental Editing (The Architectural Phase)
 - **Focus:** Narrative architecture, pacing, character motivations, plot holes, and thematic clarity.
@@ -290,13 +425,13 @@ If you find that structural holes require substantial rewriting, our [Profession
     authorRole: "Publishing Strategist",
     date: "January 14, 2026",
     readTime: "9 min read",
-    img: "https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?auto=format&fit=crop&q=80&w=800&h=500",
+    img: "/svc-print-demand.webp",
     tags: ["Distribution", "Amazon KDP", "IngramSpark", "Bookstores"],
     content: `## The False Dilemma of Indie Distribution
 
 Many independent authors mistakenly believe they must pledge exclusive allegiance to either Amazon KDP or IngramSpark. The most successful authors in 2026 employ the **Hybrid Distribution Strategy** powered by [Beyond Book Publishing's Global Distribution Network](/services/book-publishing).
 
-This setup also coordinates with our [Print-on-Demand Solutions](/services/print-demand) to ensure worldwide order fulfillment without warehousing fees.
+This setup coordinates with our [Self Publishing & Global Distribution](/services/self-publishing) to ensure worldwide order fulfillment without warehousing fees.
 
 ### Amazon KDP Strengths:
 - Direct access to 80%+ of the digital eBook market.
@@ -306,7 +441,7 @@ This setup also coordinates with our [Print-on-Demand Solutions](/services/print
 ### IngramSpark Strengths:
 - Ordering access for 40,000+ brick-and-mortar independent bookstores and national chains like Barnes & Noble.
 - Distribution to municipal, university, and public library systems via the Baker & Taylor and Ingram catalogues.
-- Superior hardcover printing with custom linen cases and embossed foil dust jackets designed by our [Cover Design Guild](/services/cover-design).
+- Superior hardcover printing with custom linen cases and embossed foil dust jackets designed by our [Cover Design Guild](/services/book-cover-design).
 
 ### The Winning Hybrid Setup:
 1. Publish your eBook and Amazon paperback directly through KDP to maximize Amazon royalty payouts (avoiding wholesale intermediary fees).
@@ -325,13 +460,13 @@ This setup also coordinates with our [Print-on-Demand Solutions](/services/print
     authorRole: "Senior Memoir Consultant",
     date: "January 07, 2026",
     readTime: "12 min read",
-    img: "https://images.unsplash.com/photo-1474366521946-c3d4b507abf2?auto=format&fit=crop&q=80&w=800&h=500",
+    img: "/svc-memoir.webp",
     tags: ["Memoir", "Storytelling", "Writing Tips", "Biography"],
     content: `## The Difference Between an Autobiography and a Memoir
 
-An autobiography documents a life chronicle from birth to present day. A **memoir**, by contrast, explores a specific thematic crucible: surviving an illness, launching an industry-defining venture, conquering personal trauma, or rediscovering faith. Our [Biography & Memoir Writing](/services/biography) specialists help authors structure these transformations into captivating commercial narratives.
+An autobiography documents a life chronicle from birth to present day. A **memoir**, by contrast, explores a specific thematic crucible: surviving an illness, launching an industry-defining venture, conquering personal trauma, or rediscovering faith. Our [Biography & Memoir Writing](/services/autobiography-publishing) specialists help authors structure these transformations into captivating commercial narratives.
 
-If you prefer to collaborate closely with a master writer, our [Professional Ghostwriting Guild](/services/ghostwriting) conducts confidential interviews and drafts your book chapter by chapter.
+If you prefer to collaborate closely with a master writer, our [Professional Ghostwriting Guild](/services/ghost-writing) conducts confidential interviews and drafts your book chapter by chapter.
 
 ### The 4 Pillars of Unputdownable Memoirs:
 1. **The Thematic Premise:** Ask yourself: What is the emotional thesis of my story? If you cannot articulate your core transformation in one sentence, readers will feel untethered.
@@ -342,7 +477,7 @@ If you prefer to collaborate closely with a master writer, our [Professional Gho
 > **Pro Author Tip:** Before hiring an outside writer, review our framework: [How to Hire an Elite Ghostwriter for Your Book](/blog/how-to-hire-elite-ghostwriter-framework).
 
 ### Polishing Your Memoir Arc
-Once written, every memoir requires rigorous [Developmental & Line Editing](/services/editing) to ensure scenes flow without lagging.
+Once written, every memoir requires rigorous [Developmental & Line Editing](/services/book-editing-and-proofreading) to ensure scenes flow without lagging.
 
 > **Key Publishing Takeaway:** Your story can inspire thousands of readers. Check our [Memoir Ghostwriting & Publishing Packages](/pricing) or [Book a Private Consultation](/contact) with our Head Memoir Consultant.`
   },
@@ -356,13 +491,13 @@ Once written, every memoir requires rigorous [Developmental & Line Editing](/ser
     authorRole: "Amazon Ads Specialist",
     date: "December 29, 2025",
     readTime: "10 min read",
-    img: "https://images.unsplash.com/photo-1560523136-4078a946ad4e?auto=format&fit=crop&q=80&w=800&h=500",
+    img: "/images/svc-book-marketing.webp",
     tags: ["Book Marketing", "Amazon Ads", "Newsletter Swaps", "Book Sales"],
     content: `## The Social Media Trap Most Indie Authors Fall Into
 
 Posting daily excerpts on X or Instagram rarely moves the needle for book sales. Readers browse social platforms for short dopamine hits - not to purchase $18 paperbacks. Profitable book marketing requires building direct, predictable reader discovery funnels. Our [Strategic Book Marketing & Promotion](/services/book-marketing) team focuses on conversion-backed strategies.
 
-To convert clicks into lifelong fans, every author also needs a dedicated hub via [Custom Author Website Design](/services/author-website) and an attention-grabbing [Cinematic Book Trailer](/services/book-trailer).
+To convert clicks into lifelong fans, every author also needs a dedicated hub via [Custom Author Website Design](/services/author-website) and standout [Book Cover Design](/services/book-cover-design).
 
 ### Funnel Component 1: Amazon Sponsored Product Ads (AMS)
 Target your ads at specific comp titles and category keywords where buyers are already holding credit cards in hand:
@@ -392,11 +527,11 @@ Prior to public launch, distribute Advance Review Copies (ARCs) through vetted r
     authorRole: "Executive Director",
     date: "December 20, 2025",
     readTime: "9 min read",
-    img: "https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&q=80&w=800&h=500",
+    img: "/images/svc-author-website.webp",
     tags: ["Business Books", "Thought Leadership", "Speaking Fees", "Consulting"],
     content: `## Why the Smartest Founders Never Rely on Business Cards
 
-In the modern enterprise landscape, declaring yourself an "expert" on LinkedIn carries little weight. Authoring a definitive, beautifully produced hardcover book on your methodology instantly elevates you into the top 1% of your sector. Through [Beyond Book Publishing's Executive Ghostwriting Guild](/services/ghostwriting), business leaders create bestselling books without sacrificing hundreds of work hours.
+In the modern enterprise landscape, declaring yourself an "expert" on LinkedIn carries little weight. Authoring a definitive, beautifully produced hardcover book on your methodology instantly elevates you into the top 1% of your sector. Through [Beyond Book Publishing's Executive Ghostwriting Guild](/services/ghost-writing), business leaders create bestselling books without sacrificing hundreds of work hours.
 
 Pair your executive title with a commanding web presence through our [Author Website Design](/services/author-website) and worldwide bookstore placement via [Global Book Publishing](/services/book-publishing).
 
@@ -409,7 +544,7 @@ Pair your executive title with a commanding web presence through our [Author Web
 Most business leaders lack 500 hours of free time to sit at a keyboard. Through our streamlined process:
 1. You participate in structured 60-minute weekly recorded interviews.
 2. Our senior writers codify your philosophies into an authoritative manuscript.
-3. Our editors refine the draft with complete [Book Editing & Proofreading](/services/editing).
+3. Our editors refine the draft with complete [Book Editing & Proofreading](/services/book-editing-and-proofreading).
 4. Our team handles complete distribution while you retain 100% royalties and rights.
 
 > **Pro Author Tip:** Explore how business books fit into modern self-publishing: [The Ultimate Blueprint to Self-Publishing in 2026](/blog/ultimate-blueprint-self-publishing-2026).
@@ -426,11 +561,11 @@ Most business leaders lack 500 hours of free time to sit at a keyboard. Through 
     authorRole: "Audiobook Producer",
     date: "December 14, 2025",
     readTime: "8 min read",
-    img: "https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&q=80&w=800&h=500",
+    img: "/images/svc-audiobook.webp",
     tags: ["Audiobooks", "ACX", "Audible", "Findaway Voices"],
     content: `## The Boom in Commuter & Multitasking Listening
 
-Audiobooks are no longer an afterthought; for millions of readers, they are the primary medium of literary consumption. If your catalog only exists in print and eBook formats, you are leaving up to 35% of potential royalties uncollected. Our dedicated [Studio Audiobook Production Services](/services/audiobook) handle casting, recording, and mastering from start to finish.
+Audiobooks are no longer an afterthought; for millions of readers, they are the primary medium of literary consumption. If your catalog only exists in print and eBook formats, you are leaving up to 35% of potential royalties uncollected. Our dedicated [Studio Audiobook Production Services](/services/audiobook-publishing) handle casting, recording, and mastering from start to finish.
 
 We also coordinate your simultaneous print and eBook distribution via [Global Book Publishing Solutions](/services/book-publishing).
 
@@ -459,13 +594,13 @@ We also coordinate your simultaneous print and eBook distribution via [Global Bo
     authorRole: "Head of Children's Imprint",
     date: "December 05, 2025",
     readTime: "11 min read",
-    img: "https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=800&h=500",
+    img: "/images/svc-childrens-book.webp",
     tags: ["Children's Books", "Illustrations", "Picture Books", "Publishing"],
     content: `## The Art of the 32-Page Children's Picture Book
 
 Writing for children is not simply writing "shorter stories." It is an exacting craft where every word must carry rhythmic melody, emotional clarity, and visual resonance for the illustrator. At [Beyond Book Publishing](/about), our children's division pairs authors with master illustrators and handles [Children's Book Publishing & Global Distribution](/services/book-publishing).
 
-We also provide custom layout engineering for print along with [Fixed-Layout eBook Conversion](/services/ebook) and [Custom Book Cover Design](/services/cover-design).
+We also provide custom layout engineering for print along with [Fixed-Layout eBook Conversion](/services/ebook-publishing) and [Custom Book Cover Design](/services/book-cover-design).
 
 ### Understanding Industry Age Tiers:
 - **Board Books (Ages 0 - 3):** 50 - 100 words, durable cardboard stock, high-contrast primary colors.
@@ -521,33 +656,31 @@ export const NAV_LINKS = [
           { label: "Ghost Writing", href: "/services/ghost-writing" },
           { label: "Book Writing", href: "/services/book-writing" },
           { label: "Memoir Writing", href: "/services/memoir-writing" },
-          { label: "Biography Writing", href: "/services/biography-writing" },
+          { label: "Autobiography Publishing", href: "/services/autobiography-publishing" },
           { label: "Children's Book Writing", href: "/services/childrens-book-writing" }
         ]
       },
       {
         heading: "Book Editing",
         items: [
-          { label: "Proofreading", href: "/services/proofreading" },
-          { label: "Copy Editing", href: "/services/copy-editing" }
+          { label: "Book Editing and Proofreading", href: "/services/book-editing-and-proofreading" }
         ]
       },
       {
         heading: "Publishing",
         items: [
+          { label: "Book Publishing", href: "/services/book-publishing" },
           { label: "Self Publishing", href: "/services/self-publishing" },
           { label: "eBook Publishing", href: "/services/ebook-publishing" },
-          { label: "Print-on-Demand", href: "/services/print-on-demand" }
+          { label: "Audiobook Publishing", href: "/services/audiobook-publishing" }
         ]
       },
       {
         heading: "Book Marketing",
         items: [
-          { label: "Author Website", href: "/services/author-website" },
+          { label: "Book Marketing", href: "/services/book-marketing" },
           { label: "Book Cover Design", href: "/services/book-cover-design" },
-          { label: "Social Media Marketing", href: "/services/social-media-marketing" },
-          { label: "Book Trailer", href: "/services/book-trailer" },
-          { label: "Audiobook Production", href: "/services/audiobook-production" }
+          { label: "Author Website", href: "/services/author-website" }
         ]
       }
     ]
@@ -569,5 +702,6 @@ export const NAV_LINKS = [
     ]
   },
   { label: "Blog", href: "/blog" },
+  { label: "FAQ", href: "/faq" },
   { label: "Contact", href: "/contact" }
 ];

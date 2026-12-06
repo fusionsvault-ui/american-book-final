@@ -1,180 +1,21 @@
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import { Link, useRoute } from "wouter";
 import { Layout } from "../components/Layout";
 import { QuoteModal } from "../components/QuoteModal";
 import { BookCarousel } from "../components/BookCarousel";
 import { Breadcrumbs } from "../components/Breadcrumbs";
+import { PortfolioShowcase } from "../components/PortfolioShowcase";
 import { useCMS } from "../components/CMSContext";
 import { SERVICES, ServiceItem } from "../data/servicesData";
 import { motion } from "motion/react";
-import { 
-  Check, 
-  ArrowRight, 
-  ShieldCheck, 
-  BookOpen, 
-  Award, 
-  HelpCircle, 
-  ChevronLeft, 
-  ChevronRight, 
-  X, 
-  Maximize2 
+import {
+  Check,
+  ArrowRight,
+  ShieldCheck,
+  BookOpen,
+  Award,
+  HelpCircle,
 } from "lucide-react";
-
-// Portfolio Gallery Slider with Full/Multi Genre Book interactive covers
-import { PORTFOLIO_BOOKS, PORTFOLIO_FILTERS } from "../data/websiteData";
-
-interface GallerySliderProps {
-  images: string[];
-  serviceTitle: string;
-}
-
-const GallerySlider: React.FC<GallerySliderProps> = ({ images, serviceTitle }) => {
-  const [selectedFilter, setSelectedFilter] = useState("All");
-  const [modalOpen, setModalOpen] = useState(false);
-  const [zoomImg, setZoomImg] = useState<string | null>(null);
-
-  const filteredBooks = useMemo(() => {
-    if (selectedFilter === "All") return PORTFOLIO_BOOKS;
-    return PORTFOLIO_BOOKS.filter(
-      (b) => b.genre.toLowerCase() === selectedFilter.toLowerCase()
-    );
-  }, [selectedFilter]);
-
-  return (
-    <>
-      <section className="py-20 bg-cream/50 border-t border-b border-gray-150" id="service-gallery-section">
-        <div className="container mx-auto px-4 md:px-6">
-          <div className="text-center mb-12">
-            <span className="text-gold font-bold uppercase tracking-widest text-sm">Portfolio</span>
-            <h2 className="text-3xl md:text-5xl font-serif font-black text-navy mt-2">Books We've Created</h2>
-            <p className="text-gray-500 text-sm md:text-base mt-2 max-w-lg mx-auto">
-              A dynamic showcase of projects delivered. Select different genres to view the unique book covers.
-            </p>
-          </div>
-
-          {/* Filters view */}
-          <div className="flex flex-wrap gap-2 justify-center mb-10">
-            {PORTFOLIO_FILTERS.map((fName) => (
-              <button
-                key={fName}
-                onClick={() => setSelectedFilter(fName)}
-                className={`px-4.5 py-1.5 rounded-full text-xs md:text-sm font-bold border transition-all cursor-pointer ${
-                  selectedFilter === fName
-                    ? "bg-gold text-navy border-gold shadow-md"
-                    : "bg-white text-gray-600 border-gray-200 hover:border-gold hover:text-gold"
-                }`}
-              >
-                {fName}
-              </button>
-            ))}
-          </div>
-
-          {/* Book Jackets Grid */}
-          {filteredBooks.length > 0 ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-6 md:gap-7">
-              {filteredBooks.map((book, idx) => (
-                <div
-                  key={idx}
-                  className="group bg-white rounded-xl overflow-hidden shadow hover:shadow-xl transition-all duration-300 border border-gray-100 flex flex-col justify-between"
-                  id={`service-detail-book-${idx}`}
-                >
-                  {/* Photo area */}
-                  <div className="relative aspect-[2/3] overflow-hidden bg-gray-50 flex items-center justify-center">
-                    <img
-                      src={book.img}
-                      alt={book.title}
-                      className="absolute inset-0 w-full h-full object-cover group-hover:scale-104 transition-transform duration-350"
-                      loading="lazy"
-                    />
-                    {/* Shadow overlay */}
-                    <div className="absolute inset-0 bg-navy/85 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center p-3 text-center">
-                      <button
-                        onClick={() => setZoomImg(book.img)}
-                        className="w-9 h-9 rounded-full bg-gold flex items-center justify-center hover:scale-110 transition-transform cursor-pointer shadow-lg"
-                        title="Zoom cover image"
-                      >
-                        <Maximize2 className="w-5.5 h-5.5 text-navy" />
-                      </button>
-                      <span className="text-white text-[10px] font-bold mt-2 bg-white/10 px-2 py-0.5 rounded">
-                        Published {book.year}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Info block */}
-                  <div className="p-3.5 flex-1 flex flex-col justify-between bg-white">
-                    <div>
-                      <span className="text-[9px] text-gold font-bold uppercase tracking-wider block">
-                        {book.genre}
-                      </span>
-                      <h4 className="font-serif font-bold text-navy text-xs md:text-sm leading-tight mt-1 truncate">
-                        {book.title}
-                      </h4>
-                      <p className="text-gray-400 text-[11px] mt-0.5 italic truncate">By {book.author}</p>
-                    </div>
-
-                    <div className="pt-2 mt-2 border-t border-gray-50 flex items-center justify-between">
-                      <span className="text-[10px] text-navy font-bold">
-                        ★ {book.rating}
-                      </span>
-                      <button
-                        onClick={() => setModalOpen(true)}
-                        className="text-[9px] text-navy font-black hover:text-gold transition-colors block uppercase tracking-wider cursor-pointer"
-                      >
-                        Enquire
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-12 bg-white rounded-xl shadow border border-gray-100 max-w-sm mx-auto animate-fade-in">
-              <p className="text-gray-400 text-sm">No curated book covers in this category currently.</p>
-              <button
-                onClick={() => setSelectedFilter("All")}
-                className="mt-3 bg-navy text-white text-xs font-bold px-3.5 py-1.5 rounded cursor-pointer hover:bg-gold hover:text-navy transition-colors"
-              >
-                Reset Filter
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* Lightbox Modal */}
-      {zoomImg && (
-        <div
-          className="fixed inset-0 z-[110] bg-black/95 flex items-center justify-center p-4 animate-in fade-in duration-200"
-          onClick={() => setZoomImg(null)}
-        >
-          <button
-            className="absolute top-6 right-6 text-white/75 hover:text-white transition-colors cursor-pointer animate-pulse"
-            onClick={() => setZoomImg(null)}
-          >
-            <X className="w-8 h-8" />
-          </button>
-          <div className="max-w-2xl max-h-[85vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
-            <img
-              src={zoomImg}
-              alt="Expanded Cover"
-              className="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl animate-in zoom-in-95 duration-200"
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Modal Dialogue */}
-      <QuoteModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        source="service-page-portfolio-direct"
-        title="Enquire About This Genre Book"
-        subtitle="Connect with our premier ghostwriting team, editors, and production wizards. Let's realize your bestseller!"
-      />
-    </>
-  );
-};
 
 export const ServiceDetails: React.FC = () => {
   const { data: cms } = useCMS();
@@ -191,26 +32,34 @@ export const ServiceDetails: React.FC = () => {
     const direct = allServices.find((s) => s.slug === slug);
     if (direct) return direct;
 
-    // 2. Normalize and check aliases
+    // 2. Normalize and check aliases (supports legacy links cleanly while excluding deleted services)
     const normalized = slug.toLowerCase().replace(/[-_\s]/g, "");
     const aliasMap: Record<string, string> = {
       ghostwriting: "ghost-writing",
-      editing: "copy-editing",
-      copyediting: "copy-editing",
-      bookediting: "copy-editing",
-      publishing: "self-publishing",
-      bookpublishing: "self-publishing",
+      editing: "book-editing-and-proofreading",
+      copyediting: "book-editing-and-proofreading",
+      proofreading: "book-editing-and-proofreading",
+      bookediting: "book-editing-and-proofreading",
+      bookeditingandproofreading: "book-editing-and-proofreading",
+      publishing: "book-publishing",
+      bookpublishing: "book-publishing",
+      selfpublishing: "self-publishing",
       coverdesign: "book-cover-design",
       bookcoverdesign: "book-cover-design",
-      marketing: "social-media-marketing",
-      bookmarketing: "social-media-marketing",
-      audiobook: "audiobook-production",
-      audiobooks: "audiobook-production",
+      marketing: "book-marketing",
+      bookmarketing: "book-marketing",
+      socialmediamarketing: "book-marketing",
+      audiobook: "audiobook-publishing",
+      audiobooks: "audiobook-publishing",
+      audiobookproduction: "audiobook-publishing",
+      audiobookpublishing: "audiobook-publishing",
       ebook: "ebook-publishing",
-      printondemand: "print-on-demand",
       authorwebsite: "author-website",
-      booktrailer: "book-trailer",
-      biography: "biography-writing",
+      biography: "autobiography-publishing",
+      biographywriting: "autobiography-publishing",
+      biographypublishing: "autobiography-publishing",
+      autobiography: "autobiography-publishing",
+      autobiographypublishing: "autobiography-publishing",
       memoir: "memoir-writing",
       childrensbook: "childrens-book-writing",
       childrensbooks: "childrens-book-writing",
@@ -287,6 +136,7 @@ export const ServiceDetails: React.FC = () => {
       <QuoteModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
+        defaultService={service.title}
         title={`Get Started with ${service.title}`}
         subtitle={`Fill in your details and our ${service.title} experts will contact you within 24 hours.`}
         source={`service-${service.slug}`}
@@ -315,53 +165,25 @@ export const ServiceDetails: React.FC = () => {
             />
           </div>
 
-          <motion.span
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            viewport={{ once: true }}
-            className="inline-block text-gold font-bold uppercase tracking-[0.2em] text-xs border-b-2 border-gold/60 pb-1"
-          >
+          <span className="inline-block text-gold font-bold uppercase tracking-[0.2em] text-xs border-b-2 border-gold/60 pb-1">
             {service.editorialContent?.eyebrow || service.category}
-          </motion.span>
+          </span>
 
-          <motion.h1
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-3xl sm:text-4xl md:text-5xl font-serif font-bold mt-4 max-w-4xl leading-[1.18] text-white"
-          >
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-serif font-bold mt-4 max-w-4xl leading-[1.18] text-white">
             {service.editorialContent?.h1 || service.title}
-          </motion.h1>
+          </h1>
 
           {!service.editorialContent && (
-            <motion.p
-              initial={{ opacity: 0, y: 10 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.1 }}
-              className="text-xl text-gold italic mt-3"
-            >
+            <p className="text-xl text-gold italic mt-3">
               {service.tagline}
-            </motion.p>
+            </p>
           )}
 
-          <motion.p
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.15 }}
-            className="text-gray-200 mt-5 max-w-3xl text-base md:text-lg leading-relaxed"
-          >
+          <p className="text-gray-200 mt-5 max-w-3xl text-base md:text-lg leading-relaxed">
             {service.editorialContent?.leadParagraphs?.[0] || service.description}
-          </motion.p>
+          </p>
 
-          <motion.div
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.25 }}
-            className="mt-8 flex flex-col sm:flex-row gap-4"
-          >
+          <div className="mt-8 flex flex-col sm:flex-row gap-4">
             <button
               onClick={() => setModalOpen(true)}
               className="inline-flex items-center justify-center gap-2 bg-gold text-navy font-bold px-8 py-4 rounded-md hover:bg-yellow-400 transition-colors cursor-pointer shadow-lg"
@@ -374,7 +196,7 @@ export const ServiceDetails: React.FC = () => {
             >
               Call {cms.phone_number || cms.hero_phone || "+1 (800) 555-0199"}
             </a>
-          </motion.div>
+          </div>
         </div>
       </section>
 
@@ -419,17 +241,19 @@ export const ServiceDetails: React.FC = () => {
 
                   <div className="lg:col-span-5">
                     <div className="relative">
-                      <div className="rounded-2xl overflow-hidden shadow-2xl border-4 border-white bg-navy">
+                      <div className="rounded-2xl overflow-hidden shadow-2xl border-4 border-white bg-navy aspect-[4/3]">
                         <img
                           src={service.img}
                           alt={serviceAlt}
                           loading="lazy"
                           decoding="async"
-                          className="w-full h-80 md:h-96 object-cover"
+                          width={640}
+                          height={480}
+                          className="w-full h-full object-cover"
                         />
                       </div>
-                      <div className="absolute -bottom-5 -left-4 bg-navy text-white rounded-xl px-6 py-4 shadow-xl border border-gold/25">
-                        <p className="text-xl font-serif font-bold text-gold">100% Author-First</p>
+                      <div className="mt-4 md:mt-0 md:absolute md:-bottom-5 md:-left-4 bg-navy text-white rounded-xl px-6 py-4 shadow-xl border border-gold/25">
+                        <p className="text-lg md:text-xl font-serif font-bold text-gold">100% Author-First</p>
                         <p className="text-xs text-gray-300 mt-0.5">Tailored Publishing Craftsmanship</p>
                       </div>
                     </div>
@@ -459,7 +283,8 @@ export const ServiceDetails: React.FC = () => {
                     }`}
                   >
                     <div className="container mx-auto px-4 md:px-6 max-w-4xl">
-                      <div className="border-l-4 border-gold pl-5 md:pl-7 mb-6">
+                      <div className="mb-6">
+                        <div className="w-12 h-[2px] bg-gold mb-4" />
                         {isH3 ? (
                           <h3 className="text-2xl md:text-3xl font-serif font-bold text-navy leading-snug">
                             {sec.heading}
@@ -508,10 +333,29 @@ export const ServiceDetails: React.FC = () => {
             })()}
           </article>
 
-          {/* Show Interactive Cover Portfolio specifically on Book Cover Design */}
-          {service.slug === "book-cover-design" && (
-            <GallerySlider images={service.gallery} serviceTitle={service.title} />
-          )}
+          {/* Interactive Books Showcase (pre-filtered to Children's Books on Children's Book Writing page) */}
+          <PortfolioShowcase
+            initialFilter={
+              service.slug === "childrens-book-writing"
+                ? "Children's Books"
+                : service.slug === "memoir-writing" || service.slug === "autobiography-publishing"
+                ? "Memoir & Biography"
+                : "All"
+            }
+            serviceTitle={service.title}
+            sectionId="service-gallery-section"
+            eyebrow={service.slug === "childrens-book-writing" ? "Children's Book Gallery" : "Portfolio"}
+            heading={
+              service.slug === "childrens-book-writing"
+                ? "Children's Books & Custom Illustrations"
+                : "Books We've Created"
+            }
+            description={
+              service.slug === "childrens-book-writing"
+                ? "Browse our vibrant collection of children's picture books, bedtime stories, and custom illustrated spreads — or switch tabs to explore more genres."
+                : "A dynamic showcase of projects delivered across every genre. Select any tab to view unique book covers."
+            }
+          />
         </>
       ) : (
         <>
@@ -532,14 +376,18 @@ export const ServiceDetails: React.FC = () => {
                   </ul>
                 </div>
                 <div className="relative">
-                  <img
-                    src={service.img}
-                    alt={serviceAlt}
-                    loading="lazy"
-                    decoding="async"
-                    className="rounded-2xl shadow-2xl w-full object-cover h-80"
-                  />
-                  <div className="absolute -bottom-4 -right-4 bg-navy text-white rounded-xl px-6 py-4 shadow-xl border border-white/10">
+                  <div className="rounded-2xl overflow-hidden shadow-2xl border-4 border-white bg-navy aspect-[4/3]">
+                    <img
+                      src={service.img}
+                      alt={serviceAlt}
+                      loading="lazy"
+                      decoding="async"
+                      width={640}
+                      height={480}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="mt-4 md:mt-0 md:absolute md:-bottom-4 md:-right-4 bg-navy text-white rounded-xl px-6 py-4 shadow-xl border border-white/10">
                     <p className="text-2xl font-serif font-bold text-gold">3,400+</p>
                     <p className="text-xs font-semibold">Satisfied Authors</p>
                   </div>
@@ -548,8 +396,12 @@ export const ServiceDetails: React.FC = () => {
             </div>
           </section>
 
-          {/* Dynamic Gallery Slider portfolio */}
-          <GallerySlider images={service.gallery} serviceTitle={service.title} />
+          {/* Dynamic Portfolio Showcase */}
+          <PortfolioShowcase
+            initialFilter="All"
+            serviceTitle={service.title}
+            sectionId="service-gallery-section"
+          />
 
           {/* Why Choose Us / Trust Cards */}
           {service.whyChoose && service.whyChoose.length > 0 && (
@@ -723,10 +575,13 @@ export const ServiceDetails: React.FC = () => {
                     href={`/services/${item.slug}`}
                     className="group block bg-cream rounded-xl overflow-hidden border border-gray-100 hover:border-gold transition-colors shadow-sm cursor-pointer"
                   >
-                    <div className="h-40 overflow-hidden relative">
+                    <div className="aspect-[4/3] overflow-hidden relative bg-navy">
                       <img
                         src={item.img}
-                        alt={item.title}
+                        alt={item.imgAlt || item.title}
+                        width={400}
+                        height={300}
+                        decoding="async"
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         loading="lazy"
                       />

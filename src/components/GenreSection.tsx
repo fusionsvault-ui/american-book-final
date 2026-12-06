@@ -1,79 +1,47 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
+import { Link } from "wouter";
 import { QuoteModal } from "./QuoteModal";
+import { useCMS } from "./CMSContext";
+import { PORTFOLIO_BOOKS } from "../data/websiteData";
+import { Maximize2, X, Star, ArrowRight } from "lucide-react";
 
-export interface GenreItem {
+interface GenreTab {
   name: string;
   tagline: string;
-  covers: string[];
-  color: string;
-  accent: string;
+  serviceMatch: string;
 }
 
-const GENRE_DATA: GenreItem[] = [
-  {
-    name: "Real Estate",
-    tagline: "Property, investment & market insights",
-    covers: ["/genre-real-estate.webp", "/genre-memoir.webp"],
-    color: "from-emerald-900/80 to-teal-900/90",
-    accent: "#10b981"
-  },
-  {
-    name: "Fantasy",
-    tagline: "Epic worlds beyond imagination",
-    covers: ["/genre-fantasy.webp", "/genre-illustration.webp"],
-    color: "from-purple-900/80 to-indigo-900/90",
-    accent: "#a855f7"
-  },
-  {
-    name: "Romance",
-    tagline: "Stories that touch the heart",
-    covers: ["/genre-romance.webp", "/genre-memoir.webp"],
-    color: "from-pink-800/80 to-rose-900/90",
-    accent: "#f43f5e"
-  },
-  {
-    name: "Biblical",
-    tagline: "Faith, scripture & spiritual wisdom",
-    covers: ["/genre-biblical.webp", "/genre-memoir.webp"],
-    color: "from-yellow-900/80 to-amber-900/90",
-    accent: "#d97706"
-  },
-  {
-    name: "Human Resources",
-    tagline: "People, leadership & workplace culture",
-    covers: ["/genre-hr.webp", "/genre-real-estate.webp"],
-    color: "from-blue-900/80 to-sky-900/90",
-    accent: "#3b82f6"
-  },
-  {
-    name: "Illustration",
-    tagline: "Art-driven stories for every age",
-    covers: ["/genre-illustration.webp", "/genre-fantasy.webp"],
-    color: "from-fuchsia-900/80 to-pink-900/90",
-    accent: "#e879f9"
-  },
-  {
-    name: "True Crime",
-    tagline: "Real stories. Real drama.",
-    covers: ["/genre-truecrime.webp", "/genre-memoir.webp"],
-    color: "from-zinc-900/80 to-stone-900/90",
-    accent: "#84cc16"
-  },
-  {
-    name: "Memoir / Autobiography",
-    tagline: "Your life. Your legacy.",
-    covers: ["/genre-memoir.webp", "/genre-romance.webp"],
-    color: "from-yellow-800/80 to-amber-900/90",
-    accent: "#eab308"
-  }
+const GENRE_TABS: GenreTab[] = [
+  { name: "Children's Books", tagline: "Enchanting illustrated stories & adventures for young readers", serviceMatch: "Children's Book Writing" },
+  { name: "Memoir & Biography", tagline: "Your life story & family legacy crafted with authenticity", serviceMatch: "Memoir Writing" },
+  { name: "Romance", tagline: "Emotionally captivating love stories readers can't put down", serviceMatch: "Ghost Writing" },
+  { name: "Fantasy", tagline: "Immersive realms, magic, and epic worldbuilding", serviceMatch: "Book Writing" },
+  { name: "Sci-Fi", tagline: "Visionary futures, new worlds, and speculative fiction", serviceMatch: "Book Writing" },
+  { name: "Non-Fiction", tagline: "Leadership, liberty, wellness, HR & real estate authority", serviceMatch: "Book Writing" },
+  { name: "Biblical", tagline: "Faith, hope, scripture & spiritually uplifting messages", serviceMatch: "Ghost Writing" },
+  { name: "Illustration", tagline: "Custom full-color spreads & expressive picture-book artistry", serviceMatch: "Children's Book Writing" },
+  { name: "True Crime", tagline: "Gripping real-life investigations, suspense & thrillers", serviceMatch: "Ghost Writing" }
 ];
 
 export const GenreSection: React.FC = () => {
+  const { data: cms } = useCMS();
+  const [activeGenre, setActiveGenre] = useState<string>(GENRE_TABS[0].name);
   const [modalOpen, setModalOpen] = useState(false);
+  const [zoomBook, setZoomBook] = useState<{ img: string; title: string; author: string; genre: string } | null>(null);
+
+  const allBooks = cms.portfolioBooks && cms.portfolioBooks.length > 0 ? cms.portfolioBooks : PORTFOLIO_BOOKS;
+  const activeTabMeta = GENRE_TABS.find((t) => t.name === activeGenre) || GENRE_TABS[0];
+
+  const genreBooks = useMemo(() => {
+    const matched = allBooks.filter(
+      (b) => b.genre.toLowerCase() === activeGenre.toLowerCase()
+    );
+    return matched.length > 0 ? matched : PORTFOLIO_BOOKS.filter((b) => b.genre.toLowerCase() === activeGenre.toLowerCase());
+  }, [activeGenre, allBooks]);
 
   return (
     <section
-      className="relative py-24 overflow-hidden bg-navy text-white font-sans"
+      className="relative py-20 md:py-24 overflow-hidden bg-navy text-white font-sans"
       style={{
         backgroundImage: "url('/bg-steps.webp')",
         backgroundSize: "cover",
@@ -81,111 +49,188 @@ export const GenreSection: React.FC = () => {
       }}
       id="home-genres-section"
     >
-      <div className="absolute inset-0 bg-[#07082a]/94 z-0" />
+      <div className="absolute inset-0 bg-[#07082a]/95 z-0" />
 
-      <div className="container mx-auto px-4 md:px-6 relative z-10">
+      <div className="container mx-auto px-4 md:px-6 relative z-10 max-w-7xl">
         {/* Header Text */}
-        <div className="text-center mb-16">
-          <span
-            className="inline-block text-gold text-sm font-bold uppercase tracking-widest mb-3 animate-pulse"
-          >
+        <div className="text-center mb-10 md:mb-12">
+          <span className="inline-block text-gold text-xs md:text-sm font-bold uppercase tracking-[0.2em] mb-3">
             Every Voice Has a Genre
           </span>
-          <h2
-            className="text-4xl md:text-5xl font-serif font-bold text-white leading-tight"
-          >
-            We Write Across Every Publishing Genre
+          <h2 className="text-3xl md:text-5xl font-serif font-bold text-white leading-tight">
+            We Write &amp; Publish Across Every Genre
           </h2>
-          <p
-            className="text-gray-400 text-base md:text-lg mt-4 max-w-2xl mx-auto leading-relaxed"
-          >
-            From faith-driven biblical works to HR leadership guides and illustrated art books, our expert ghostwriters master every niche so your book fits perfectly on any shelf.
+          <p className="text-gray-300 text-sm md:text-lg mt-4 max-w-2xl mx-auto leading-relaxed">
+            Click any genre tab below to explore real book covers and custom illustrations crafted specifically for that category.
           </p>
         </div>
 
-        {/* Grid cards */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-5">
-          {GENRE_DATA.map((genre) => (
+        {/* Interactive Genre Selector Tabs */}
+        <div
+          className="flex flex-wrap items-center justify-center gap-2 md:gap-2.5 mb-8"
+          role="tablist"
+          aria-label="Book Publishing Genres"
+        >
+          {GENRE_TABS.map((genre) => {
+            const isActive = activeGenre === genre.name;
+            return (
+              <button
+                key={genre.name}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveGenre(genre.name)}
+                id={`genre-tab-${genre.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+                className={`px-4 py-2.5 rounded-md text-xs md:text-sm font-bold transition-all cursor-pointer border ${
+                  isActive
+                    ? "bg-gold text-navy border-gold shadow-lg"
+                    : "bg-white/5 text-gray-200 border-white/15 hover:border-gold/70 hover:text-gold"
+                }`}
+              >
+                {genre.name}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Active Genre Tagline Strip */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/15 pb-4 mb-8">
+          <div>
+            <h3 className="text-xl md:text-2xl font-serif font-bold text-gold">
+              {activeTabMeta.name}
+            </h3>
+            <p className="text-gray-300 text-xs md:text-sm mt-0.5">
+              {activeTabMeta.tagline}
+            </p>
+          </div>
+          <span className="text-xs font-bold uppercase tracking-widest text-gray-300">
+            Showing {genreBooks.length} {genreBooks.length === 1 ? "Title" : "Titles"}
+          </span>
+        </div>
+
+        {/* Dynamic Genre-Specific Book Covers Grid */}
+        <div
+          key={activeGenre}
+          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5 md:gap-6 animate-in fade-in duration-200"
+        >
+          {genreBooks.slice(0, 8).map((book, idx) => (
             <div
-              key={genre.name}
-              onClick={() => setModalOpen(true)}
-              className="group relative rounded-xl overflow-hidden cursor-pointer shadow-lg hover:shadow-2xl transition-all duration-300 flex flex-col justify-end"
-              style={{ minHeight: "280px" }}
-              id={`genre-card-${genre.name.toLowerCase().replace(/\s+/g, '-')}`}
+              key={`${activeGenre}-${book.img}-${idx}`}
+              className="group bg-white/[0.06] border border-white/10 rounded-xl overflow-hidden hover:border-gold/60 transition-all duration-300 flex flex-col justify-between shadow-lg"
+              id={`genre-book-card-${idx}`}
             >
-              {/* Main Cover background image */}
-              <img
-                src={genre.covers[0]}
-                alt={`${genre.name} background`}
-                className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-                loading="lazy"
-                onError={(e) => {
-                  const target = e.currentTarget;
-                  if (!target.src.includes("unsplash")) {
-                    target.src = "https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=600";
-                  }
-                }}
-              />
-
-              {/* Cover layout overlay */}
-              <div className={`absolute inset-0 bg-gradient-to-t ${genre.color} opacity-85 group-hover:opacity-70 transition-opacity duration-300`} />
-
-              {/* Side book cover mock pop up on hover */}
-              <div className="absolute bottom-0 right-0 w-20 h-28 opacity-0 group-hover:opacity-60 transition-all duration-500 transform translate-x-4 group-hover:translate-x-1 rounded-tl-md overflow-hidden shadow-2xl z-20">
+              <div
+                onClick={() => setZoomBook(book)}
+                className="relative aspect-[3/4] overflow-hidden bg-[#0c1038] cursor-pointer"
+              >
                 <img
-                  src={genre.covers[1]}
-                  alt={`${genre.name} cover teaser`}
-                  className="w-full h-full object-cover"
+                  src={book.img}
+                  alt={`${book.title} by ${book.author}`}
                   loading="lazy"
+                  decoding="async"
+                  width={360}
+                  height={480}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   onError={(e) => {
                     const target = e.currentTarget;
-                    if (!target.src.includes("unsplash")) {
-                      target.src = "https://images.unsplash.com/photo-1544947950-fa07a98d237f?auto=format&fit=crop&q=80&w=400";
+                    if (!target.dataset.fallback) {
+                      target.dataset.fallback = "1";
+                      target.src = "/book-cover-1.webp";
                     }
                   }}
                 />
+                <div className="absolute inset-0 bg-navy/75 opacity-0 group-hover:opacity-100 transition-opacity duration-250 flex flex-col items-center justify-center gap-2 p-3">
+                  <span className="w-10 h-10 rounded-full bg-gold text-navy flex items-center justify-center shadow-lg">
+                    <Maximize2 className="w-4 h-4" />
+                  </span>
+                  <span className="text-xs font-bold text-white uppercase tracking-wider">
+                    Inspect Cover
+                  </span>
+                </div>
               </div>
 
-              {/* Text content details */}
-              <div className="absolute inset-0 flex flex-col justify-end p-5 z-10 select-none">
-                <div
-                  className="w-8 h-1 rounded-full mb-3 transition-all duration-300 group-hover:w-12"
-                  style={{ background: genre.accent }}
-                />
-                <h3 className="text-white font-serif font-bold text-2xl leading-tight">
-                  {genre.name}
-                </h3>
-                <p className="text-gray-300 text-xs mt-1 font-medium leading-tight">
-                  {genre.tagline}
-                </p>
-                <span
-                  className="mt-3 text-xs font-bold uppercase tracking-wider opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                  style={{ color: genre.accent }}
-                >
-                  Start Writing &rarr;
-                </span>
+              <div className="p-4 flex-1 flex flex-col justify-between">
+                <div>
+                  <h4 className="font-serif font-bold text-white text-sm md:text-base leading-snug line-clamp-2 group-hover:text-gold transition-colors">
+                    {book.title}
+                  </h4>
+                  <p className="text-gray-400 text-xs mt-1 italic truncate">
+                    By {book.author}
+                  </p>
+                </div>
+                <div className="mt-3 pt-2.5 border-t border-white/10 flex items-center justify-between text-xs">
+                  <span className="inline-flex items-center gap-1 text-gold font-bold">
+                    <Star className="w-3.5 h-3.5 fill-gold text-gold" />
+                    {book.rating}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setModalOpen(true)}
+                    className="text-gray-200 hover:text-gold font-bold uppercase tracking-wider text-[11px] cursor-pointer transition-colors"
+                  >
+                    Start Similar &rarr;
+                  </button>
+                </div>
               </div>
             </div>
           ))}
         </div>
 
-        {/* Action Button */}
-        <div className="text-center mt-14">
+        {/* Action Buttons */}
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mt-12">
           <button
+            type="button"
             onClick={() => setModalOpen(true)}
-            className="bg-gold hover:bg-yellow-400 text-navy font-bold px-10 h-14 text-base rounded-md shadow-lg transition-transform hover:scale-102 cursor-pointer active:scale-98"
+            className="bg-gold hover:bg-yellow-400 text-navy font-bold px-8 h-13 text-sm md:text-base rounded-md shadow-lg transition-transform hover:scale-102 cursor-pointer active:scale-98"
           >
-            Explore All Genres
+            Start Your {activeTabMeta.name} Project
           </button>
+          <Link
+            href="/portfolio"
+            className="inline-flex items-center gap-2 border border-white/30 hover:border-gold text-white hover:text-gold font-bold px-7 h-13 text-sm md:text-base rounded-md transition-colors"
+          >
+            <span>View Full Portfolio</span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
         </div>
       </div>
+
+      {/* Lightbox Modal */}
+      {zoomBook && (
+        <div
+          className="fixed inset-0 z-[110] bg-black/92 flex items-center justify-center p-4 animate-in fade-in duration-200"
+          onClick={() => setZoomBook(null)}
+        >
+          <button
+            type="button"
+            className="absolute top-6 right-6 text-white/80 hover:text-white transition-colors cursor-pointer"
+            onClick={() => setZoomBook(null)}
+            aria-label="Close expanded cover"
+          >
+            <X className="w-8 h-8" />
+          </button>
+          <div className="max-w-2xl w-full flex flex-col items-center gap-4" onClick={(e) => e.stopPropagation()}>
+            <img
+              src={zoomBook.img}
+              alt={zoomBook.title}
+              className="max-w-full max-h-[75vh] object-contain rounded-lg shadow-2xl"
+            />
+            <div className="text-center">
+              <p className="text-gold text-xs font-bold uppercase tracking-widest">{zoomBook.genre}</p>
+              <h4 className="text-white font-serif font-bold text-xl mt-1">{zoomBook.title}</h4>
+              <p className="text-gray-300 text-sm italic">By {zoomBook.author}</p>
+            </div>
+          </div>
+        </div>
+      )}
 
       <QuoteModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        source="genre-section-explore"
-        title="Get A Free Consultation"
-        subtitle="Connect with our expert team of professional ghostwriters and publishers. We reply within 24 hours!"
+        source={`genre-section-${activeGenre.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+        defaultService={activeTabMeta.serviceMatch}
+        title={`Start Your ${activeTabMeta.name} Book`}
+        subtitle={`Connect with our specialized ${activeTabMeta.name} writers, illustrators, and publishers.`}
       />
     </section>
   );

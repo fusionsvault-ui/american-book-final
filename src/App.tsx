@@ -2,7 +2,8 @@ import React, { Suspense, lazy } from "react";
 import { Switch, Route } from "wouter";
 import { CMSProvider } from "./components/CMSContext";
 import { ScrollToTop } from "./components/ScrollToTop";
-const Home = lazy(() => import("./pages/Home").then((m) => ({ default: m.Home })));
+import { Home } from "./pages/Home";
+
 const About = lazy(() => import("./pages/About").then((m) => ({ default: m.About })));
 const ServicesList = lazy(() => import("./pages/ServicesList").then((m) => ({ default: m.ServicesList })));
 const ServiceDetails = lazy(() => import("./pages/ServiceDetails").then((m) => ({ default: m.ServiceDetails })));
@@ -11,7 +12,7 @@ const Pricing = lazy(() => import("./pages/Pricing").then((m) => ({ default: m.P
 const Blog = lazy(() => import("./pages/Blog").then((m) => ({ default: m.Blog })));
 const BlogPost = lazy(() => import("./pages/BlogPost").then((m) => ({ default: m.BlogPost })));
 const Contact = lazy(() => import("./pages/Contact").then((m) => ({ default: m.Contact })));
-const Testimonials = lazy(() => import("./pages/Testimonials").then((m) => ({ default: m.Testimonials })));
+const Faq = lazy(() => import("./pages/Faq").then((m) => ({ default: m.Faq })));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard").then((m) => ({ default: m.AdminDashboard })));
 const Policy = lazy(() => import("./pages/Policy").then((m) => ({ default: m.Policy })));
 const CustomPage = lazy(() => import("./pages/CustomPage").then((m) => ({ default: m.CustomPage })));
@@ -37,7 +38,8 @@ export default function App() {
         <Route path="/blog" component={Blog} />
         <Route path="/blog/:slug" component={BlogPost} />
         <Route path="/contact" component={Contact} />
-        <Route path="/testimonials" component={Testimonials} />
+        <Route path="/faq" component={Faq} />
+        <Route path="/testimonials" component={Faq} />
         <Route path="/privacy-policy" component={Policy} />
         <Route path="/terms-of-service" component={Policy} />
         <Route path="/privacy" component={Policy} />

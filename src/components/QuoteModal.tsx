@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { X, Send, Check } from "lucide-react";
 import { submitLead } from "../lib/leads";
+import { useCMS } from "./CMSContext";
+import { SERVICES } from "../data/servicesData";
 
 interface QuoteModalProps {
   open: boolean;
@@ -8,20 +10,44 @@ interface QuoteModalProps {
   title?: string;
   subtitle?: string;
   source?: string;
+  defaultService?: string;
 }
 
 export const QuoteModal: React.FC<QuoteModalProps> = ({
   open,
   onClose,
-  title = "Get A Free Quote",
-  subtitle = "Fill in your details and our team will contact you within 24 hours.",
+  title,
+  subtitle,
   source = "cta-popup",
+  defaultService = "",
 }) => {
+  const { data: cms } = useCMS();
+
+  const serviceOptions = useMemo(() => {
+    const activeServices = cms.services && cms.services.length > 0 ? cms.services : SERVICES;
+    const names = activeServices.map((s) => s.title);
+    if (defaultService && !names.includes(defaultService)) {
+      names.unshift(defaultService);
+    }
+    if (!names.includes("Combo Package")) {
+      names.push("Combo Package");
+    }
+    return names;
+  }, [cms.services, defaultService]);
+
+  const resolvedTitle =
+    title || (defaultService ? `Get Started with ${defaultService}` : "Get A Free Quote");
+  const resolvedSubtitle =
+    subtitle ||
+    (defaultService
+      ? `Fill in your details and our ${defaultService} experts will contact you within 24 hours.`
+      : "Fill in your details and our team will contact you within 24 hours.");
+
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     phone: "",
-    service: "",
+    service: defaultService || "",
     message: "",
   });
   const [success, setSuccess] = useState(false);
@@ -35,11 +61,11 @@ export const QuoteModal: React.FC<QuoteModalProps> = ({
         name: "",
         email: "",
         phone: "",
-        service: "",
+        service: defaultService || "",
         message: "",
       });
     }
-  }, [open]);
+  }, [open, defaultService]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -59,8 +85,8 @@ export const QuoteModal: React.FC<QuoteModalProps> = ({
         name: formData.name,
         email: formData.email,
         phone: formData.phone,
-        service: formData.service || "Free Quote Modal",
-        message: `Service Interest: ${formData.service || "N/A"}\n\nMessage:\n${formData.message}`,
+        service: formData.service || defaultService || "Free Quote Modal",
+        message: `Service Interest: ${formData.service || defaultService || "N/A"}\n\nMessage:\n${formData.message}`,
         source: source,
       });
     } catch (err) {
@@ -88,12 +114,12 @@ export const QuoteModal: React.FC<QuoteModalProps> = ({
       >
         <div className="bg-gold px-6 py-4 flex items-center justify-between">
           <div>
-            <h3 className="font-serif font-bold text-navy text-lg">{title}</h3>
-            <p className="text-navy/70 text-xs mt-0.5">{subtitle}</p>
+            <h3 className="font-serif font-bold text-navy text-lg">{resolvedTitle}</h3>
+            <p className="text-navy/75 text-xs mt-0.5">{resolvedSubtitle}</p>
           </div>
           <button
             onClick={onClose}
-            className="text-navy/60 hover:text-navy transition-colors p-1"
+            className="text-navy/60 hover:text-navy transition-colors p-1 cursor-pointer"
             aria-label="Close"
           >
             <X className="w-5 h-5" />
@@ -181,25 +207,11 @@ export const QuoteModal: React.FC<QuoteModalProps> = ({
                   className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:border-gold focus:ring-2 focus:ring-gold/20 transition bg-white"
                 >
                   <option value="">Select a service...</option>
-                  <option value="Ghostwriting">Ghostwriting</option>
-                  <option value="Book Writing">Book Writing</option>
-                  <option value="Memoir Writing">Memoir Writing</option>
-                  <option value="Biography Writing">Biography Writing</option>
-                  <option value="Children's Book Writing">Children's Book Writing</option>
-                  <option value="Proofreading">Proofreading</option>
-                  <option value="Copy Editing">Copy Editing</option>
-                  <option value="Developmental Editing">Developmental Editing</option>
-                  <option value="Book Formatting">Book Formatting</option>
-                  <option value="Self Publishing">Self Publishing</option>
-                  <option value="eBook Publishing">eBook Publishing</option>
-                  <option value="ISBN & Copyright">ISBN & Copyright</option>
-                  <option value="Print on Demand">Print-on-Demand</option>
-                  <option value="Author Website">Author Website</option>
-                  <option value="Book Cover Design">Book Cover Design</option>
-                  <option value="Social Media Marketing">Social Media Marketing</option>
-                  <option value="Book Trailer">Book Trailer</option>
-                  <option value="Audiobook Production">Audiobook Production</option>
-                  <option value="Combo Package">Combo Package</option>
+                  {serviceOptions.map((svcName) => (
+                    <option key={svcName} value={svcName}>
+                      {svcName}
+                    </option>
+                  ))}
                 </select>
               </div>
 

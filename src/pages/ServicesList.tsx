@@ -11,9 +11,15 @@ import { Breadcrumbs } from "../components/Breadcrumbs";
 export const ServicesList: React.FC = () => {
   const { data: cms } = useCMS();
   const [modalOpen, setModalOpen] = useState(false);
+  const [selectedServiceTitle, setSelectedServiceTitle] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const allServices = cms.services && cms.services.length > 0 ? cms.services : SERVICES;
+
+  const openServiceQuote = (serviceName = "") => {
+    setSelectedServiceTitle(serviceName);
+    setModalOpen(true);
+  };
 
   const categories = useMemo(() => {
     const list = new Set<string>();
@@ -54,7 +60,7 @@ export const ServicesList: React.FC = () => {
             Expert Book Production Catalog
           </span>
           <h1 className="text-4xl md:text-5xl font-serif font-bold leading-tight">
-            Comprehensive Book Publishing & Writing Services
+            {cms.seo_services_h1 || "Comprehensive Book Publishing & Writing Services"}
           </h1>
           <p className="text-gray-300 text-sm md:text-base max-w-xl mx-auto leading-relaxed">
             From your initial rough draft notes down to active Amazon bookshelf distribution, find the tailored support your manuscript deserves.
@@ -98,48 +104,58 @@ export const ServicesList: React.FC = () => {
 
           {/* Services Cards Grid */}
           {filteredServices.length > 0 ? (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-7">
               {filteredServices.map((service) => (
                 <div
                   key={service.slug}
-                  className="bg-white rounded-xl overflow-hidden shadow-md hover:shadow-xl transition-all border border-gray-100 flex flex-col justify-between"
+                  className="group bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-200/80 flex flex-col justify-between"
                   id={`service-card-${service.slug}`}
                 >
-                  {/* Photo area */}
-                  <div className="relative h-48 bg-navy flex items-center justify-center overflow-hidden">
-                    {/* Generative / high quality photographic representations */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-navy/80 to-transparent z-10" />
+                  {/* Photo area with locked 4:3 aspect ratio for zero CLS */}
+                  <Link href={`/services/${service.slug}`} className="relative aspect-[4/3] w-full bg-navy block overflow-hidden">
                     <img
-                      src={service.img.startsWith("/") ? `https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&q=80&w=600&h=400` : service.img}
-                      alt={service.title}
-                      className="absolute inset-0 w-full h-full object-cover opacity-85 hover:scale-103 transition-transform duration-350"
+                      src={service.img}
+                      alt={service.imgAlt || service.title}
+                      loading="lazy"
+                      decoding="async"
+                      width={480}
+                      height={360}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      onError={(e) => {
+                        const target = e.currentTarget;
+                        if (!target.dataset.fallback) {
+                          target.dataset.fallback = "1";
+                          target.src = "/images/svc-ghostwriting.webp";
+                        }
+                      }}
                     />
-                    <div className="absolute bottom-4 left-5 z-20">
-                      <span className="bg-gold text-navy text-[10px] font-black uppercase px-2.5 py-1 rounded-md">
+                    <div className="absolute inset-0 bg-gradient-to-t from-navy/75 via-navy/15 to-transparent" />
+                    <div className="absolute bottom-3.5 left-4 right-4 flex items-center justify-between">
+                      <span className="text-gold text-[11px] font-bold uppercase tracking-[0.16em]">
                         {service.category}
                       </span>
                     </div>
-                  </div>
+                  </Link>
 
                   {/* Body textual list */}
                   <div className="p-6 flex-1 flex flex-col justify-between">
                     <div>
-                      <h3 className="font-serif font-black text-xl text-navy mb-1.5 truncate">
-                        {service.title}
+                      <h3 className="font-serif font-bold text-xl text-navy mb-1.5 group-hover:text-gold transition-colors">
+                        <Link href={`/services/${service.slug}`}>{service.title}</Link>
                       </h3>
-                      <p className="text-gold font-bold text-xs mb-4 uppercase tracking-wider">
+                      <p className="text-amber-700 font-semibold text-xs mb-3 tracking-wide">
                         {service.tagline}
                       </p>
-                      <p className="text-gray-500 text-sm leading-relaxed mb-6 line-clamp-3">
+                      <p className="text-slate-600 text-sm leading-relaxed mb-5 line-clamp-3">
                         {service.description}
                       </p>
 
                       {/* Top Benefits Bullet list */}
                       <div className="space-y-2 mb-6">
                         {service.benefits.slice(0, 3).map((b, idx) => (
-                          <div key={idx} className="flex items-start gap-2 text-xs text-gray-600">
+                          <div key={idx} className="flex items-start gap-2 text-xs text-slate-600">
                             <CheckCircle2 className="w-4 h-4 text-gold flex-shrink-0 mt-0.5" />
-                            <span className="leading-tight font-medium">{b}</span>
+                            <span className="leading-snug font-medium">{b}</span>
                           </div>
                         ))}
                       </div>
@@ -151,14 +167,15 @@ export const ServicesList: React.FC = () => {
                         href={`/services/${service.slug}`}
                         className="inline-flex items-center gap-1.5 text-navy hover:text-gold font-bold text-sm transition-colors"
                       >
-                        Detailed Blueprint
+                        Explore Service
                         <ChevronRight className="w-4 h-4" />
                       </Link>
                       <button
-                        onClick={() => setModalOpen(true)}
+                        type="button"
+                        onClick={() => openServiceQuote(service.title)}
                         className="bg-gold hover:bg-yellow-400 text-navy font-bold px-4 py-2 rounded-md text-xs transition-colors cursor-pointer"
                       >
-                        Enquire
+                        Get Quote
                       </button>
                     </div>
                   </div>
@@ -195,7 +212,8 @@ export const ServicesList: React.FC = () => {
             Combine multiple packages into a singular, high-value bulk discount. Speak directly to an author coordinator!
           </p>
           <button
-            onClick={() => setModalOpen(true)}
+            type="button"
+            onClick={() => openServiceQuote("Combo Package")}
             className="bg-gold hover:bg-yellow-400 text-navy font-extrabold px-8 py-3.5 rounded-md text-sm cursor-pointer hover:scale-102 transition-transform duration-150"
           >
             Schedule Free Strategy Session
@@ -206,7 +224,14 @@ export const ServicesList: React.FC = () => {
       <QuoteModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        source="services-index-page"
+        source={selectedServiceTitle ? `services-card-${selectedServiceTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-")}` : "services-index-page"}
+        defaultService={selectedServiceTitle}
+        title={selectedServiceTitle ? `Get Started with ${selectedServiceTitle}` : "Get A Free Quote"}
+        subtitle={
+          selectedServiceTitle
+            ? `Fill in your details and our ${selectedServiceTitle} experts will contact you within 24 hours.`
+            : "Fill in your details and our team will contact you within 24 hours."
+        }
       />
     </Layout>
   );

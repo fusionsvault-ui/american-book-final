@@ -1,31 +1,32 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Link } from "wouter";
-import { InViewSection } from "../components/InViewSection";
 import { useCMS } from "../components/CMSContext";
 import { Layout } from "../components/Layout";
 import { submitLead } from "../lib/leads";
+import { BookCarousel } from "../components/BookCarousel";
+import { GenreSection } from "../components/GenreSection";
 const QuoteModal = React.lazy(() => import("../components/QuoteModal").then(m => ({ default: m.QuoteModal })));
-const BookCarousel = React.lazy(() => import("../components/BookCarousel").then(m => ({ default: m.BookCarousel })));
-const GenreSection = React.lazy(() => import("../components/GenreSection").then(m => ({ default: m.GenreSection })));
 import { SERVICES } from "../data/servicesData";
+import { HOME_EDITORIAL_DATA } from "../data/homeEditorialData";
 import { TESTIMONIALS, BLOG_POSTS } from "../data/websiteData";
 
 import { 
   Phone, 
   FileText, 
   Star, 
-  Search, 
   Feather, 
   CheckSquare, 
   Rocket, 
   Compass, 
   BookOpen, 
   ChevronRight,
-  ShieldAlert,
   ArrowRight,
   Sparkles,
   Award,
-  Clock
+  Clock,
+  ShieldCheck,
+  Globe,
+  Mic
 } from "lucide-react";
 
 // Stat model
@@ -82,7 +83,7 @@ export const Home: React.FC = () => {
 
   // Restored Services grid (bD equivalent)
   // Fetching the actual top curated services from SERVICES catalog to guarantee clickable, real detail links!
-  const premiumServices = SERVICES.slice(0, 6);
+  const premiumServices = (cms.services && cms.services.length > 0 ? cms.services : SERVICES).slice(0, 6);
 
   // Restored Our Process Section Steps 
   const processSteps = [
@@ -268,7 +269,7 @@ export const Home: React.FC = () => {
                   {formSubmitted ? (
                     <div className="text-center py-10 animate-in fade-in zoom-in-95 duration-200">
                       <div className="w-16 h-16 bg-gold/20 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <Star className="w-8 h-8 fill-gold text-gold animate-bounce" />
+                        <Star className="w-8 h-8 fill-gold text-gold" />
                       </div>
                       <h3 className="text-navy font-serif font-black text-xl mb-2">Thank You!</h3>
                       <p className="text-gray-500 text-sm max-w-xs mx-auto leading-relaxed">
@@ -382,38 +383,44 @@ export const Home: React.FC = () => {
             </p>
           </div>
 
-          {/* Catalog grid blocks (bD equivalent) */}
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {premiumServices.map((service, idx) => (
+          {/* Catalog grid blocks */}
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-7">
+            {premiumServices.map((service) => (
               <div 
                 key={service.slug}
-                className="group bg-white rounded-xl overflow-hidden shadow-md hover:shadow-xl transition-all duration-300 border border-gray-100 flex flex-col justify-between"
+                className="group bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-200/80 flex flex-col justify-between"
                 id={`premium-service-card-${service.slug}`}
               >
                 <div>
-                  <div className="relative h-48 overflow-hidden bg-navy">
+                  <Link href={`/services/${service.slug}`} className="relative aspect-[4/3] w-full block overflow-hidden bg-navy">
                     <img 
                       src={service.img} 
-                      alt={service.title} 
+                      alt={service.imgAlt || service.title} 
                       loading="lazy"
                       decoding="async"
-                      width={380}
-                      height={192}
-                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                      referrerPolicy="no-referrer"
+                      width={480}
+                      height={360}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      onError={(e) => {
+                        const target = e.currentTarget;
+                        if (!target.dataset.fallback) {
+                          target.dataset.fallback = "1";
+                          target.src = "/images/svc-ghostwriting.webp";
+                        }
+                      }}
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-navy/60 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-navy/65 via-navy/10 to-transparent" />
                     <div className="absolute top-0 left-0 w-0 h-1 bg-gold group-hover:w-full transition-all duration-500" />
-                  </div>
+                  </Link>
                   
                   <div className="p-6">
                     <div className="flex items-start gap-3">
                       <BookOpen className="w-5 h-5 text-gold flex-shrink-0 mt-1" />
                       <div>
                         <h3 className="text-lg font-bold font-serif text-navy group-hover:text-gold transition-colors leading-tight">
-                          {service.title}
+                          <Link href={`/services/${service.slug}`}>{service.title}</Link>
                         </h3>
-                        <p className="text-gray-500 text-xs md:text-sm mt-2 leading-relaxed line-clamp-3">
+                        <p className="text-slate-600 text-xs md:text-sm mt-2 leading-relaxed line-clamp-3">
                           {service.description}
                         </p>
                       </div>
@@ -421,8 +428,8 @@ export const Home: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="px-6 pb-6 pt-2 border-t border-gray-50 flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase text-gold tracking-widest bg-cream px-2 py-0.5 rounded-sm">
+                <div className="px-6 pb-5 pt-3 border-t border-gray-100 flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase text-amber-700 tracking-wider">
                     {service.category}
                   </span>
                   <Link 
@@ -494,19 +501,11 @@ export const Home: React.FC = () => {
         </div>
       </section>
 
-      {/* ================= EVERY VOICE HAS A GENRE (oO.js restored via GenreSection) ================= */}
-      <InViewSection minHeight="450px" placeholder={<div className="h-64 bg-navy" />}>
-        <React.Suspense fallback={<div className="h-64 bg-navy" />}>
-          <GenreSection />
-        </React.Suspense>
-      </InViewSection>
+      {/* ================= EVERY VOICE HAS A GENRE ================= */}
+      <GenreSection />
 
       {/* ================= PORTFOLIO MULTI FLOW SLIDERS ================= */}
-      <InViewSection minHeight="450px" placeholder={<div className="h-64 bg-[#f7f4ed]" />}>
-        <React.Suspense fallback={<div className="h-64 bg-[#f7f4ed]" />}>
-          <BookCarousel />
-        </React.Suspense>
-      </InViewSection>
+      <BookCarousel />
 
       {/* ================= MEET OUR PUBLISHED AUTHORS (pO.js restored) ================= */}
       <section className="py-24 bg-white text-navy" id="meet-published-authors">
@@ -577,7 +576,7 @@ export const Home: React.FC = () => {
         <div className="container mx-auto px-4 md:px-6 relative z-10">
           <div className="text-center max-w-4xl mx-auto mb-16">
             <span 
-              className="inline-block text-gold text-sm font-bold uppercase tracking-widest mb-3 animate-pulse"
+              className="inline-block text-gold text-xs md:text-sm font-bold uppercase tracking-[0.2em] mb-3"
             >
               Goal-Oriented Book Strategy
             </span>
@@ -589,7 +588,7 @@ export const Home: React.FC = () => {
           </div>
 
           <div className="grid md:grid-cols-3 gap-8">
-            {TESTIMONIALS.map((testimonial, idx) => (
+            {(cms.testimonials && cms.testimonials.length > 0 ? cms.testimonials : TESTIMONIALS).map((testimonial, idx) => (
               <div 
                 key={idx}
                 className="bg-white text-navy rounded-xl p-8 shadow-2xl relative flex flex-col justify-between"
@@ -632,7 +631,7 @@ export const Home: React.FC = () => {
         </div>
       </section>
 
-      {/* ================= ABOUT US / MADE IN AMERICA SECTION ================= */}
+      {/* ================= HOME EDITORIAL CONTENT (VERBATIM FROM HOME DOC) ================= */}
       <section 
         className="relative py-24 overflow-hidden bg-[#f7f4ef]"
         id="home-about-us-section"
@@ -646,49 +645,25 @@ export const Home: React.FC = () => {
         />
         <div className="absolute inset-0 bg-[#f7f4ef]/95 z-0" />
         
-        <div className="container mx-auto px-4 md:px-6 relative z-10">
+        <div className="container mx-auto px-4 md:px-6 relative z-10 max-w-7xl">
           <div className="grid lg:grid-cols-2 gap-16 items-center">
             
-            {/* Left Box: Story & Guarantees */}
-            <div className="space-y-6">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-block text-gold text-xs font-bold uppercase tracking-widest bg-navy px-3.5 py-1.5 rounded-sm shadow-sm">
-                  About Beyond Book Publishing
-                </span>
-                <span className="inline-block text-navy text-xs font-bold uppercase tracking-widest bg-gold/20 border border-gold/40 px-3.5 py-1.5 rounded-sm">
-                  ★ 100% Author-First
-                </span>
+            {/* Left Box: Verbatim Home Opening Heading & Paragraph */}
+            <div className="space-y-5">
+              <div className="inline-flex items-center gap-2 text-navy font-bold text-xs uppercase tracking-[0.18em]">
+                <span className="w-8 h-[2px] bg-gold inline-block" />
+                <span>Beyond Book Publishing &middot; 100% Author-First</span>
               </div>
 
               <h2 className="text-3xl md:text-5xl font-serif font-black text-navy leading-tight">
-                Built by Authors, for Authors - America’s Premier Author-First Publishing Partner
+                {HOME_EDITORIAL_DATA.h1}
               </h2>
 
-              <p className="text-gray-700 text-sm md:text-base leading-relaxed">
-                Beyond Book Publishing (BeyondBookpublishing.com) was built on a simple conviction: <strong>every author deserves the caliber of a top-tier Manhattan publishing house without surrendering their rights, royalties, or creative freedom.</strong>
-              </p>
-
-              <p className="text-gray-600 text-sm md:text-base leading-relaxed">
-                Whether you have an unwritten concept, a partial manuscript, or a complete book ready for world-class publishing, our elite guild of bestselling ghostwriters, veteran editors, and marketing strategists brings your vision to life.
-              </p>
-              
-              {/* Core Pillars */}
-              <div className="grid sm:grid-cols-2 gap-3.5 pt-1">
-                {[
-                  { title: "100% Royalty Ownership", desc: "You keep all earnings & retain 100% copyright", icon: "💎" },
-                  { title: "Master Author Guild", desc: "Vetted NYT & indie bestselling writers, zero AI", icon: "✍️" },
-                  { title: "Bespoke Voice Matching", desc: "Every sentence tailored to your distinct tone", icon: "🎙️" },
-                  { title: "Worldwide Distribution", desc: "Amazon, Barnes & Noble, Apple & 40k+ libraries", icon: "🌍" },
-                ].map((pillar, idx) => (
-                  <div key={idx} className="bg-white rounded-lg p-3.5 shadow-sm border border-gray-200/80 flex items-start gap-3">
-                    <span className="text-xl select-none mt-0.5">{pillar.icon}</span>
-                    <div>
-                      <p className="text-navy font-bold text-xs md:text-sm">{pillar.title}</p>
-                      <p className="text-gray-500 text-xs mt-0.5 leading-snug">{pillar.desc}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              {HOME_EDITORIAL_DATA.leadParagraphs.map((para, idx) => (
+                <p key={idx} className="text-gray-700 text-sm md:text-base leading-relaxed">
+                  {para}
+                </p>
+              ))}
 
               {/* Action Buttons */}
               <div className="pt-2 flex flex-wrap items-center gap-4">
@@ -708,62 +683,65 @@ export const Home: React.FC = () => {
               </div>
             </div>
 
-            {/* Right Side Visual with American Flag ornament */}
+            {/* Right Side Editorial Visual */}
             <div className="relative">
-              {/* CSS American flag stripes */}
-              <div className="absolute -top-4 -left-4 w-full h-3 flex gap-0.5 rounded overflow-hidden z-10 shadow-sm">
-                {Array.from({ length: 13 }).map((_, idx) => (
-                  <div 
-                    key={idx} 
-                    className="flex-1" 
-                    style={{ background: idx % 2 === 0 ? "#B22234" : "#ffffff" }} 
-                  />
-                ))}
-              </div>
-              
-              {/* Canton field */}
-              <div className="absolute -top-4 -left-4 w-9 h-6 bg-[#3C3B6E] z-10 rounded-sm flex flex-wrap gap-0.5 items-center justify-center p-0.5 shadow-md">
-                {Array.from({ length: 9 }).map((_, idx) => (
-                  <span key={idx} className="text-[4px] leading-none text-white font-bold select-none">★</span>
-                ))}
-              </div>
-
               {/* Writing Desk Image */}
-              <div className="rounded-xl overflow-hidden shadow-2xl border-4 border-white mt-4 bg-navy">
+              <div className="rounded-xl overflow-hidden shadow-2xl border-4 border-white bg-navy aspect-[4/3]">
                 <img 
                   src={cms.hero_image_url || "/assets/writing-desk-CeaHrFGY.webp"} 
                   alt={cms.hero_image_alt || "Beyond Book Publishing Editorial Desk"} 
                   loading="lazy"
                   decoding="async"
-                  width={600}
-                  height={450}
-                  className="w-full h-[450px] object-cover hover:scale-105 transition-transform duration-700"
+                  width={640}
+                  height={480}
+                  className="w-full h-full object-cover hover:scale-105 transition-transform duration-700"
                   onError={(e) => {
                     const target = e.currentTarget;
-                    if (!target.src.includes("unsplash")) {
-                      target.src = "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&q=80&w=800";
+                    if (!target.dataset.fallback) {
+                      target.dataset.fallback = "1";
+                      target.src = "/assets/writing-desk-CeaHrFGY.webp";
                     }
                   }}
                 />
               </div>
 
               {/* Layer accents */}
-              <div className="absolute -bottom-8 -left-8 w-48 h-48 bg-gold/90 rounded-xl -z-10 shadow-sm" />
-              <div className="absolute -top-4 -right-8 w-32 h-32 border-4 border-navy rounded-xl -z-10" />
+              <div className="hidden md:block absolute -bottom-6 -left-6 w-40 h-40 bg-gold/90 rounded-xl -z-10 shadow-sm" />
+              <div className="hidden md:block absolute -top-4 -right-6 w-28 h-28 border-4 border-navy rounded-xl -z-10" />
 
               {/* Counter Float Card Overlay 1 */}
-              <div className="absolute bottom-6 -right-4 bg-navy text-white px-5 py-3 rounded-xl shadow-2xl border border-white/10">
-                <div className="text-2xl font-serif font-black text-gold">3,400+</div>
+              <div className="absolute bottom-4 right-4 md:bottom-6 md:-right-4 bg-navy text-white px-5 py-3 rounded-xl shadow-2xl border border-white/10">
+                <div className="text-xl md:text-2xl font-serif font-black text-gold">3,400+</div>
                 <div className="text-[10px] text-gray-300 font-bold uppercase tracking-wider">Books Published</div>
               </div>
 
               {/* Trust Float Card Overlay 2 */}
-              <div className="absolute -top-3 right-6 bg-white text-navy px-4 py-2.5 rounded-lg shadow-xl border border-gray-100 flex items-center gap-2">
+              <div className="absolute top-4 left-4 md:-top-3 md:left-auto md:right-6 bg-white text-navy px-4 py-2 rounded-lg shadow-xl border border-gray-100 flex items-center gap-2">
                 <div className="flex text-gold text-xs">★★★★★</div>
                 <span className="text-xs font-bold text-navy">98% Satisfaction</span>
               </div>
             </div>
 
+          </div>
+
+          {/* Full Verbatim Home Publishing Sections Grid */}
+          <div className="mt-16 pt-14 border-t border-navy/10 grid md:grid-cols-2 gap-7" id="home-editorial-deep-dive">
+            {HOME_EDITORIAL_DATA.sections.map((sec, idx) => (
+              <div
+                key={idx}
+                className="bg-white rounded-xl p-7 border border-gray-200/80 shadow-xs space-y-3"
+              >
+                <div className="w-10 h-[2px] bg-gold" />
+                <h3 className="text-xl md:text-2xl font-serif font-bold text-navy leading-snug">
+                  {sec.heading}
+                </h3>
+                <div className="space-y-3 text-slate-700 text-sm md:text-[15px] leading-relaxed">
+                  {sec.paragraphs.map((p, pIdx) => (
+                    <p key={pIdx}>{p}</p>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>

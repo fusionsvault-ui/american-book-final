@@ -89,14 +89,18 @@ export const Footer: React.FC = () => {
             <h4 className="text-white font-bold text-lg mb-6 font-serif">
               Publishing Services
             </h4>
-            <ul className="space-y-3">
+            <ul className="space-y-2.5">
               {[
-                { label: "Ghostwriting Guild", href: "/services/ghost-writing" },
-                { label: "Book Editing & Proofreading", href: "/services/copy-editing" },
-                { label: "Custom Book Cover Design", href: "/services/book-cover-design" },
-                { label: "Self-Publishing & Distribution", href: "/services/self-publishing" },
-                { label: "Book Marketing & AMS Ads", href: "/services/social-media-marketing" },
-                { label: "Audiobook Production (ACX)", href: "/services/audiobook-production" },
+                { label: "Ghost Writing", href: "/services/ghost-writing" },
+                { label: "Book Writing", href: "/services/book-writing" },
+                { label: "Autobiography Publishing", href: "/services/autobiography-publishing" },
+                { label: "Book Editing and Proofreading", href: "/services/book-editing-and-proofreading" },
+                { label: "Book Publishing", href: "/services/book-publishing" },
+                { label: "Self Publishing", href: "/services/self-publishing" },
+                { label: "eBook Publishing", href: "/services/ebook-publishing" },
+                { label: "Audiobook Publishing", href: "/services/audiobook-publishing" },
+                { label: "Book Marketing", href: "/services/book-marketing" },
+                { label: "Book Cover Design", href: "/services/book-cover-design" },
               ].map((item) => (
                 <li key={item.label}>
                   <Link
@@ -120,7 +124,7 @@ export const Footer: React.FC = () => {
               {[
                 { label: "About Us", href: "/about" },
                 { label: "Portfolio & Bestsellers", href: "/portfolio" },
-                { label: "Author Testimonials", href: "/testimonials" },
+                { label: "FAQ & Portfolio", href: "/faq" },
                 { label: "Pricing & Packages", href: "/pricing" },
                 { label: "Publishing Advice Blog", href: "/blog" },
                 { label: "Contact & Consultation", href: "/contact" },

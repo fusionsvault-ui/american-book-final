@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link } from "wouter";
-import { useCMS } from "../components/CMSContext";
+import { useCMS, fallbackCMSData } from "../components/CMSContext";
 import { Layout } from "../components/Layout";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { QuoteModal } from "../components/QuoteModal";
@@ -19,17 +19,20 @@ export const About: React.FC = () => {
   const { data: cms } = useCMS();
   const [modalOpen, setModalOpen] = useState(false);
 
+  const content = cms.about_page_content || fallbackCMSData.about_page_content!;
   const phoneDisplay = cms.phone_number || cms.hero_phone || "+1 (800) 555-0199";
   const phoneHref = `tel:${phoneDisplay.replace(/\s/g, "")}`;
 
   const inHouseCapabilities = [
-    { label: "Book Writing & Editing", href: "/services/ghost-writing" },
-    { label: "Proofreading & Reformatting", href: "/services/proofreading" },
-    { label: "Custom Cover Design", href: "/services/book-cover-design" },
-    { label: "Publishing & Distribution", href: "/services/self-publishing" },
-    { label: "Marketing & Promotion", href: "/services/social-media-marketing" },
-    { label: "Author Website", href: "/services/author-website" },
-    { label: "Audiobook Production", href: "/services/audiobook-production" },
+    { label: "Ghost Writing", href: "/services/ghost-writing" },
+    { label: "Book Writing", href: "/services/book-writing" },
+    { label: "Autobiography Publishing", href: "/services/autobiography-publishing" },
+    { label: "Book Editing and Proofreading", href: "/services/book-editing-and-proofreading" },
+    { label: "Book Publishing", href: "/services/book-publishing" },
+    { label: "Self Publishing", href: "/services/self-publishing" },
+    { label: "Book Cover Design", href: "/services/book-cover-design" },
+    { label: "Book Marketing", href: "/services/book-marketing" },
+    { label: "Audiobook Publishing", href: "/services/audiobook-publishing" },
   ];
 
   return (
@@ -52,15 +55,15 @@ export const About: React.FC = () => {
           </div>
 
           <span className="inline-block text-gold font-bold uppercase tracking-[0.2em] text-xs border-b-2 border-gold/60 pb-1 mb-5">
-            Beyond Book Publishing
+            {content.hero_eyebrow}
           </span>
 
           <h1 className="text-4xl md:text-6xl font-serif font-black leading-tight text-white">
-            About Us
+            {content.hero_h1}
           </h1>
 
           <p className="text-gray-200 text-base md:text-xl mt-6 leading-relaxed max-w-3xl mx-auto">
-            Beyond Book Publishing is intended to transform your book ideas into completed drafts and then into published books. We have been working in this industry for more than a decade now.
+            {content.hero_subtext}
           </p>
 
           {/* Key Guarantees Strip */}
@@ -104,19 +107,13 @@ export const About: React.FC = () => {
               </div>
 
               <h2 className="text-3xl md:text-4xl font-serif font-bold text-navy leading-snug">
-                Transforming Your Book Ideas Into Published Books
+                {content.overview_heading}
               </h2>
 
               <div className="space-y-5 text-slate-700 leading-[1.85] text-base md:text-[17px]">
-                <p>
-                  Beyond Book Publishing is intended to transform your book ideas into completed drafts and then into published books. We have been working in this industry for more than a decade now. We have a team of selected professional editors, writers, marketers, and publicists for you who can refine your book sentences for clarity and flow, while our cover designers develop the artwork for you.
-                </p>
-                <p>
-                  Our publicists will help you publish your book on a variety of publishing platforms. Our service is based on the self-publishing model, and this is why you retain all the royalties and copyrights of your book. We make sure royalties are yours and we don&apos;t keep any kind of book royalties.
-                </p>
-                <p>
-                  Our consultants discuss all your project requirements in depth with you first. Once we are on the same page and you want to sign up with us, we share and sign the contract. We make sure that the agreed service is in a documented form and we work strictly according to it. Our experts prepare your manuscript for print, e-readers, and audiobook applications, while our publicists handle all submission and distribution documentation across publishing platforms with their respective requirements.
-                </p>
+                {content.overview_paragraphs.map((para, idx) => (
+                  <p key={idx}>{para}</p>
+                ))}
               </div>
 
               <div className="grid sm:grid-cols-2 gap-3 pt-2">
@@ -156,30 +153,30 @@ export const About: React.FC = () => {
 
             {/* Visual with Trust Seal */}
             <div className="lg:col-span-5 relative">
-              <div className="rounded-2xl overflow-hidden shadow-2xl border-4 border-white bg-navy">
+              <div className="rounded-2xl overflow-hidden shadow-2xl border-4 border-white bg-navy aspect-[4/3]">
                 <img
-                  src={cms.about_intro_img || "/assets/writing-desk-CeaHrFGY.webp"}
-                  alt={cms.about_intro_img_alt || "Beyond Book Publishing editorial desk"}
+                  src={cms.about_intro_img || "/images/svc-ghostwriting.webp"}
+                  alt={cms.about_intro_img_alt || "Beyond Book Publishing editorial studio"}
                   loading="lazy"
                   decoding="async"
-                  width={600}
+                  width={640}
                   height={480}
-                  className="w-full h-[440px] object-cover hover:scale-105 transition-transform duration-700"
+                  className="w-full h-full object-cover hover:scale-105 transition-transform duration-700"
                   onError={(e) => {
                     const target = e.currentTarget;
-                    if (!target.src.includes("unsplash")) {
-                      target.src =
-                        "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&q=80&w=800";
+                    if (!target.dataset.fallback) {
+                      target.dataset.fallback = "1";
+                      target.src = "/images/svc-ghostwriting.webp";
                     }
                   }}
                 />
               </div>
 
-              <div className="absolute -bottom-5 -left-5 w-40 h-40 bg-gold rounded-2xl -z-10 shadow-lg" />
-              <div className="absolute -top-5 -right-5 w-32 h-32 border-4 border-navy rounded-2xl -z-10" />
+              <div className="hidden md:block absolute -bottom-5 -left-5 w-36 h-36 bg-gold rounded-2xl -z-10 shadow-lg" />
+              <div className="hidden md:block absolute -top-5 -right-5 w-28 h-28 border-4 border-navy rounded-2xl -z-10" />
 
-              <div className="absolute -top-4 left-5 bg-white text-navy px-5 py-3 rounded-xl shadow-xl border border-gray-100 flex items-center gap-3">
-                <ShieldCheck className="w-6 h-6 text-gold" />
+              <div className="mt-4 md:mt-0 md:absolute md:-top-4 md:left-5 bg-white text-navy px-5 py-3 rounded-xl shadow-xl border border-gray-100 flex items-center gap-3">
+                <ShieldCheck className="w-6 h-6 text-gold flex-shrink-0" />
                 <div>
                   <p className="text-xs font-black uppercase tracking-wider text-navy">
                     100% Ownership
@@ -206,19 +203,17 @@ export const About: React.FC = () => {
             </span>
           </div>
 
-          <div className="border-l-4 border-gold pl-5 md:pl-7 mb-7">
+          <div className="mb-7">
+            <div className="w-12 h-[2px] bg-gold mb-4" />
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-serif font-bold text-navy leading-snug">
-              How We Assist Our Authors Publish With Confidence
+              {content.assist_heading}
             </h2>
           </div>
 
           <div className="space-y-5 text-slate-700 text-base md:text-[17px] leading-[1.85]">
-            <p>
-              We believe in an in-house team and we do not outsource any project outside our company. Each and every member we have for you is super-friendly. Our team is a one-stop solution for your book writing, publishing, marketing, and distribution needs. We assist you throughout your entire publishing journey.
-            </p>
-            <p>
-              When you land upon our website for the very first time, our friendly consultants discuss your vision over chat support or a call so you can share your thoughts freely with them. We ask you about your written outline or manuscript before moving on to project contracts, because a professional publishing service must begin with genuine curiosity regarding your characters, your argument, and the scope of writing your specific book.
-            </p>
+            {content.assist_paragraphs.map((para, idx) => (
+              <p key={idx}>{para}</p>
+            ))}
           </div>
         </div>
       </section>
@@ -235,22 +230,17 @@ export const About: React.FC = () => {
             </span>
           </div>
 
-          <div className="border-l-4 border-gold pl-5 md:pl-7 mb-7">
+          <div className="mb-7">
+            <div className="w-12 h-[2px] bg-gold mb-4" />
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-serif font-bold text-navy leading-snug">
-              One-Stop Solution For Your Publishing Help Under One Roof
+              {content.onestop_heading}
             </h2>
           </div>
 
           <div className="space-y-5 text-slate-700 text-base md:text-[17px] leading-[1.85]">
-            <p>
-              Our professional team of experts for each role works in-house and under one roof. This business model makes our service dependable and eliminates the need to chase different service providers for different technical tasks. We know how to execute your requests in the most accurate way while you always retain your book royalties.
-            </p>
-            <p>
-              Due to this integrated approach, you do not have to consult multiple separate experts—a dedicated account manager takes care of all the services you are looking for. No matter what kind of service you need, your dedicated account manager works across all genres and services including publishing, marketing, promotion, distribution, author website, and audiobook production.
-            </p>
-            <p>
-              It is a common observation that new authors initially attempt to hire separate providers for different stages like editing and proofreading, cover design, reformatting, and book distribution. This path brings significant administrative burdens, because each vendor operates within their own systems, timelines, and pricing models. You end up managing multiple relationships and dealings instead of focusing on the most important phase—your writing. We solve this issue by offering every aspect of the book industry under one roof, letting you dedicate your focus to your book manuscript.
-            </p>
+            {content.onestop_paragraphs.map((para, idx) => (
+              <p key={idx}>{para}</p>
+            ))}
           </div>
 
           {/* In-House Services Quick Links */}
@@ -288,19 +278,17 @@ export const About: React.FC = () => {
             </span>
           </div>
 
-          <div className="border-l-4 border-gold pl-5 md:pl-7 mb-7">
+          <div className="mb-7">
+            <div className="w-12 h-[2px] bg-gold mb-4" />
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-serif font-bold text-white leading-snug">
-              Meeting Deadlines and Hidden Charges
+              {content.transparency_heading}
             </h2>
           </div>
 
           <div className="space-y-5 text-gray-200 text-base md:text-[17px] leading-[1.85]">
-            <p>
-              We don&apos;t believe in hidden charges for your book project. There are no concealed charges or fees that appear after the signing-up process. The best part is that all features are clearly mentioned upfront in the contract, and we remain fully accountable for meeting everything documented there.
-            </p>
-            <p>
-              Our process is completely transparent and protects the integrity of your project with one hundred percent privacy and ownership rights. We respect our clients who choose us among hundreds and thousands of other services, and we have simplified the publishing process for you. Following completion, we provide the source files of your custom cover design and the manuscript in different file formats for your records. This transparency always protects your project, time, and investment throughout the publishing course.
-            </p>
+            {content.transparency_paragraphs.map((para, idx) => (
+              <p key={idx}>{para}</p>
+            ))}
           </div>
 
           <div className="grid sm:grid-cols-3 gap-4 mt-10">

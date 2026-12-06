@@ -4,27 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#070929" />
-    
-    <!-- Performance: Preconnect & DNS Prefetch -->
+
+    <!-- Performance: Preconnect & DNS Prefetch for Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
-    <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
-    
-    <!-- LCP Hero Image Preload for Mobile & Desktop (sub-100ms LCP) -->
-    <link rel="preload" as="image" href="/assets/writing-desk-CeaHrFGY.webp" type="image/webp" fetchpriority="high" />
+
+    <!-- Preload Above-the-Fold Hero Background for Fast Mobile LCP -->
     <link rel="preload" as="image" href="/bg-hero.webp" type="image/webp" fetchpriority="high" />
 
-    <!-- Non-blocking Google Fonts (Swap Display) -->
+    <!-- Clean Google Fonts with Swap (No Media-Print Reflow Jump) -->
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap"
-      media="print"
-      onload="this.media='all'"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,900;1,400&display=swap"
     />
-    <noscript>
-      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap" />
-    </noscript>
 
     <title>Beyond Book Publishing | Professional Ghostwriting, Editing &amp; Book Publishing</title>
     <meta
@@ -45,7 +37,7 @@
       property="og:description"
       content="Beyond Book Publishing (BeyondBookpublishing.com) provides premier book publishing, ghostwriting, editorial, design, and marketing services. Retain 100% royalties."
     />
-    <meta property="og:image" content="https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&q=80&w=1200&h=630" />
+    <meta property="og:image" content="https://beyondbookpublishing.com/images/svc-ghostwriting.webp" />
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
@@ -55,7 +47,7 @@
       name="twitter:description"
       content="Beyond Book Publishing (BeyondBookpublishing.com) provides premier book publishing, ghostwriting, editorial, design, and marketing services. Retain 100% royalties."
     />
-    <meta name="twitter:image" content="https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&q=80&w=1200&h=630" />
+    <meta name="twitter:image" content="https://beyondbookpublishing.com/images/svc-ghostwriting.webp" />
 
     <!-- Schema.org JSON-LD Structured Data -->
     <script type="application/ld+json">
@@ -67,7 +59,6 @@
           "@id": "https://beyondbookpublishing.com/#organization",
           "name": "Beyond Book Publishing",
           "url": "https://beyondbookpublishing.com",
-          "logo": "https://beyondbookpublishing.com/assets/logo.png",
           "sameAs": [
             "https://facebook.com/BeyondBookPublishing",
             "https://twitter.com/BeyondBookPub",
@@ -88,7 +79,7 @@
           "@id": "https://beyondbookpublishing.com/#service",
           "name": "Beyond Book Publishing",
           "url": "https://beyondbookpublishing.com",
-          "image": "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&q=80&w=1200&h=630",
+          "image": "https://beyondbookpublishing.com/images/svc-ghostwriting.webp",
           "priceRange": "$$",
           "telephone": "+1-800-555-0199",
           "address": {
@@ -116,157 +107,9 @@
       ]
     }
     </script>
-
-    <script>
-      // Global fallback in capture phase to guarantee images never break on any host
-      window.addEventListener('error', function(e) {
-        var el = e.target;
-        if (el && el.tagName === 'IMG') {
-          var src = el.getAttribute('src');
-          if (src && !src.startsWith('http') && !src.startsWith('data:') && !el.dataset.fallbackTried) {
-            el.dataset.fallbackTried = 'true';
-            var normalized = src.startsWith('/') ? src : '/' + src;
-            el.src = 'https://american-book-founderszip--devwork65.replit.app' + normalized;
-          }
-        }
-      }, true);
-    </script>
-    <style>
-      /* Instant Above-The-Fold Critical CSS (Zero Layout Shift & Sub-1s First Paint) */
-      :root {
-        --color-navy: #070929;
-        --color-gold: #f5c518;
-      }
-      body {
-        margin: 0;
-        background-color: #070929;
-        color: #ffffff;
-        font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-        -webkit-font-smoothing: antialiased;
-      }
-      .pre-top-bar {
-        background-color: #050720;
-        padding: 6px 12px;
-        font-size: 11px;
-        text-align: center;
-        color: #e2e8f0;
-        border-bottom: 1px solid rgba(255,255,255,0.08);
-      }
-      .pre-nav {
-        background-color: #070929;
-        padding: 12px 16px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        border-bottom: 1px solid rgba(255,255,255,0.1);
-      }
-      .pre-logo {
-        font-family: "Playfair Display", Georgia, serif;
-        font-size: 18px;
-        font-weight: 900;
-        color: #ffffff;
-        text-decoration: none;
-        letter-spacing: -0.02em;
-      }
-      .pre-logo span {
-        color: #f5c518;
-      }
-      .pre-hero {
-        background: #070929 url('/bg-hero.webp') center top / cover no-repeat;
-        position: relative;
-        padding: 24px 16px 40px;
-      }
-      .pre-hero::before {
-        content: '';
-        position: absolute;
-        inset: 0;
-        background: rgba(7, 9, 41, 0.88);
-        z-index: 1;
-      }
-      .pre-hero-inner {
-        position: relative;
-        z-index: 2;
-        max-width: 1200px;
-        margin: 0 auto;
-      }
-      .pre-eyebrow {
-        color: #f5c518;
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-        margin-bottom: 8px;
-      }
-      .pre-h1 {
-        font-family: "Playfair Display", Georgia, serif;
-        font-size: 24px;
-        line-height: 1.25;
-        font-weight: 900;
-        color: #ffffff;
-        margin: 0 0 12px;
-      }
-      @media (min-width: 640px) {
-        .pre-h1 { font-size: 32px; }
-      }
-      .pre-desc {
-        font-size: 13px;
-        line-height: 1.6;
-        color: #cbd5e1;
-        margin: 0 0 16px;
-        max-width: 580px;
-      }
-      .pre-btn-group {
-        display: flex;
-        gap: 10px;
-        flex-wrap: wrap;
-        margin-bottom: 20px;
-      }
-      .pre-btn-call {
-        background: #070929;
-        border: 2px solid #f5c518;
-        color: #ffffff;
-        font-weight: 700;
-        font-size: 13px;
-        padding: 10px 18px;
-        border-radius: 6px;
-        text-decoration: none;
-      }
-      .pre-btn-quote {
-        background: #f5c518;
-        border: 2px solid #f5c518;
-        color: #070929;
-        font-weight: 700;
-        font-size: 13px;
-        padding: 10px 18px;
-        border-radius: 6px;
-        text-decoration: none;
-      }
-    </style>
   </head>
   <body>
-    <div id="root">
-      <!-- Instant Pre-rendered Mobile Critical Above-the-fold Shell -->
-      <div class="pre-top-bar">
-        <span>Rated 9.1 out of 10 ★★★★★ Based on 3,428 Verified Reviews</span>
-      </div>
-      <header class="pre-nav">
-        <a href="/" class="pre-logo">BEYOND <span>BOOK</span> PUBLISHING</a>
-        <a href="tel:+18005550199" class="pre-btn-quote" style="padding: 6px 12px; font-size: 12px;">+1 (800) 555-0199</a>
-      </header>
-      <section class="pre-hero">
-        <div class="pre-hero-inner">
-          <p class="pre-eyebrow">Become A Self-Published Author:</p>
-          <h1 class="pre-h1">Control Your Work, Share Your Voice, And Keep 100% Of Your Royalties</h1>
-          <p class="pre-desc">
-            Beyond Book Publishing pairs authors with a master guild of bestselling ghostwriters, veteran editors, and global distribution specialists. Keep 100% of your earnings, copyright, and creative freedom.
-          </p>
-          <div class="pre-btn-group">
-            <a href="tel:+18005550199" class="pre-btn-call">Schedule Free Strategy Call</a>
-            <a href="/pricing" class="pre-btn-quote">Get a Free Quote</a>
-          </div>
-        </div>
-      </section>
-    </div>
+    <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

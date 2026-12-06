@@ -45,7 +45,7 @@ export const Blog: React.FC = () => {
         (post.tags && post.tags.some((t) => t.toLowerCase().includes(query)));
       return matchesCategory && matchesSearch;
     });
-  }, [selectedCategory, searchQuery]);
+  }, [selectedCategory, searchQuery, allPosts]);
 
   const featuredPost = filteredPosts[0] || allPosts[0];
   const gridPosts = filteredPosts.slice(1);
@@ -76,12 +76,11 @@ export const Blog: React.FC = () => {
       >
         <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#f5c518_1px,transparent_1px)] [background-size:20px_20px]" />
         <div className="container mx-auto px-4 md:px-6 relative z-10 max-w-3xl space-y-4">
-          <div className="inline-flex items-center gap-2 bg-gold/15 text-gold border border-gold/30 px-3.5 py-1 rounded-full text-xs font-bold tracking-wider uppercase">
-            <Sparkles className="w-3.5 h-3.5" />
+          <span className="inline-block text-gold font-bold uppercase tracking-[0.2em] text-xs border-b border-gold/50 pb-1">
             Beyond Book University
-          </div>
+          </span>
           <h1 className="text-3xl md:text-5xl font-serif font-black leading-tight">
-            Author Resource Guides &amp; Publishing Insights
+            {cms.seo_blog_h1 || "Author Resource Guides & Publishing Insights"}
           </h1>
           <p className="text-gray-300 text-sm md:text-base max-w-2xl mx-auto font-normal leading-relaxed">
             Trade secrets, editorial checklists, and royalty optimization roadmaps written by veteran publishing consultants at Beyond Book Publishing.
@@ -138,6 +137,10 @@ export const Blog: React.FC = () => {
                   <img
                     src={featuredPost.img}
                     alt={featuredPost.title}
+                    loading="eager"
+                    decoding="async"
+                    width={800}
+                    height={500}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   <div className="absolute top-4 left-4 z-10">
@@ -238,12 +241,16 @@ export const Blog: React.FC = () => {
                       <img
                         src={post.img}
                         alt={post.title}
+                        loading="lazy"
+                        decoding="async"
+                        width={600}
+                        height={338}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         onError={(e) => {
                           const target = e.currentTarget;
-                          if (!target.src.includes("photo-1455390582262")) {
-                            target.src =
-                              "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&q=80&w=600";
+                          if (!target.dataset.fallback) {
+                            target.dataset.fallback = "1";
+                            target.src = "/images/svc-book-publishing.webp";
                           }
                         }}
                       />

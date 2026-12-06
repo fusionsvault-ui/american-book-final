@@ -1,21 +1,21 @@
 import React, { useState, useEffect, useRef } from "react";
-import { X, Send, MessageCircle, User, Shield, Check, Globe, MapPin, Phone, Mail, Sparkles, Minus, ChevronDown, CheckCheck } from "lucide-react";
+import { X, Send, Shield, Sparkles, Minus, CheckCheck } from "lucide-react";
 import { useCMS } from "./CMSContext";
 import { detectVisitorGeo, VisitorGeo } from "../lib/geo";
 
 interface ChatMessage {
-  id?: string;
+  id: string;
   sessionId?: string;
   from: "agent" | "user";
   text: string;
-  timestamp?: string;
+  timestamp: string;
 }
 
 const DEFAULT_CHIPS = [
-  "I have a manuscript ready 📖",
-  "Request a custom project quote 📋",
-  "I need an expert ghostwriter ✍️",
-  "Self-publish on Amazon & Barnes & Noble 🚀",
+  "I have a manuscript ready",
+  "Request a custom project quote",
+  "I need an expert ghostwriter",
+  "Self-publish on Amazon & Barnes & Noble",
 ];
 
 export const ChatAssistant: React.FC = () => {
@@ -24,13 +24,13 @@ export const ChatAssistant: React.FC = () => {
     name: "Sarah Jenkins",
     role: "Senior Publishing Consultant",
     department: "Author Advisory Guild",
-    avatar: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=150&h=150",
-    welcomeMessage: "Hello! Welcome to Beyond Book Publishing. I'm Sarah, your senior publishing consultant. Tell me about your book idea or manuscript!",
+    avatar: "/author-2.webp",
+    welcomeMessage:
+      "Hello! Welcome to Beyond Book Publishing. I'm Sarah, your senior publishing consultant. Tell me about your book idea or manuscript!",
     statusText: "Online & replying instantly",
   };
 
   const [isOpen, setIsOpen] = useState(false);
-  const [isMinimized, setIsMinimized] = useState(false);
   const [bubblePromptVisible, setBubblePromptVisible] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputValue, setInputValue] = useState("");
@@ -49,17 +49,28 @@ export const ChatAssistant: React.FC = () => {
   const [showContactForm, setShowContactForm] = useState(false);
   const [contactSavedNotice, setContactSavedNotice] = useState(false);
 
-  // Dynamic Real Geolocation (No hardcoded IP or fake New York location!)
+  // Silent background geolocation metadata for Admin CRM only (never displayed to visitor)
   const [geo, setGeo] = useState<VisitorGeo>({
     ip: "",
     country: "Global",
-    countryCode: "US",
+    countryCode: "",
     flag: "🌐",
-    city: "Online",
+    city: "",
     region: "",
   });
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesBoxRef = useRef<HTMLDivElement>(null);
+  const isOpenRef = useRef(isOpen);
+  const lastSeenAgentCountRef = useRef(0);
+  const hasSeededWelcomeRef = useRef(false);
+
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+    if (isOpen) {
+      setUnreadCount(0);
+      lastSeenAgentCountRef.current = messages.filter((m) => m.from === "agent").length;
+    }
+  }, [isOpen, messages]);
 
   const getSessionId = () => {
     if (typeof window === "undefined") return "server_session";
@@ -71,7 +82,7 @@ export const ChatAssistant: React.FC = () => {
     return sId;
   };
 
-  // 1. Detect Real Visitor Location on Mount
+  // 1. Silently detect visitor geo for admin console telemetry only
   useEffect(() => {
     let mounted = true;
     detectVisitorGeo().then((detected) => {
@@ -96,13 +107,14 @@ export const ChatAssistant: React.FC = () => {
     return () => clearTimeout(timer);
   }, []);
 
-  // 3. Heartbeat: Sync active presence with real IP & Geo
+  // 3. Heartbeat: Sync active presence with Firestore & server
   useEffect(() => {
     if (typeof window === "undefined") return;
     const sessionId = getSessionId();
     const pagePath = window.location.pathname || "/";
 
     const sendHeartbeat = async () => {
+      const displayName = visitorName.trim() || `Author Visitor #${sessionId.slice(-4)}`;
       try {
         const { db } = await import("../lib/firebase");
         const { doc, setDoc } = await import("firebase/firestore");
@@ -110,14 +122,15 @@ export const ChatAssistant: React.FC = () => {
           doc(db, "visitor_sessions", sessionId),
           {
             sessionId,
-            visitorName: visitorName || `Author Visitor browsing ${pagePath}`,
+            visitorName: displayName,
             email: visitorEmail || "",
             currentPage: pagePath,
-            country: geo.country,
-            countryCode: geo.countryCode,
-            flag: geo.flag,
-            city: geo.city,
-            ip: geo.ip,
+            country: geo.country || "Global",
+            countryCode: geo.countryCode || "",
+            flag: geo.flag || "🌐",
+            city: geo.city || "",
+            region: geo.region || "",
+            ip: geo.ip || "",
             lastSeen: new Date().toISOString(),
             isOnline: true,
           },
@@ -131,7 +144,7 @@ export const ChatAssistant: React.FC = () => {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             sessionId,
-            visitorName: visitorName || `Author Visitor browsing ${pagePath}`,
+            visitorName: displayName,
             email: visitorEmail,
             currentPage: pagePath,
             country: geo.country,
@@ -149,81 +162,110 @@ export const ChatAssistant: React.FC = () => {
     return () => clearInterval(interval);
   }, [visitorName, visitorEmail, geo]);
 
-  // 4. Real-time Firestore sync on chat_messages for this session
+  // 4. Single persistent real-time Firestore subscription for this session (never re-subscribes on open/close)
   useEffect(() => {
     const sessionId = getSessionId();
     let unsub: (() => void) | undefined;
+    let cancelled = false;
+
+    const mergeIncomingMessages = (incoming: ChatMessage[]) => {
+      if (cancelled || incoming.length === 0) return;
+      const byId = new Map<string, ChatMessage>();
+      for (const m of incoming) {
+        const key = m.id || `${m.from}_${m.timestamp}_${m.text}`;
+        byId.set(key, {
+          id: key,
+          sessionId: m.sessionId || sessionId,
+          from: m.from === "user" ? "user" : "agent",
+          text: m.text || "",
+          timestamp: m.timestamp || new Date().toISOString(),
+        });
+      }
+      const sorted = Array.from(byId.values()).sort(
+        (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+      );
+      setMessages(sorted);
+      hasSeededWelcomeRef.current = true;
+
+      const agentCount = sorted.filter((m) => m.from === "agent").length;
+      if (!isOpenRef.current) {
+        const diff = Math.max(0, agentCount - lastSeenAgentCountRef.current);
+        if (diff > 0) setUnreadCount(diff);
+      } else {
+        lastSeenAgentCountRef.current = agentCount;
+      }
+    };
 
     (async () => {
       try {
         const { db } = await import("../lib/firebase");
-        const { collection, onSnapshot, query } = await import("firebase/firestore");
+        const { collection, onSnapshot, query, where } = await import("firebase/firestore");
+        if (cancelled) return;
 
-        unsub = onSnapshot(collection(db, "chat_messages"), (snapshot) => {
-          if (!snapshot.empty) {
-            const allDocs = snapshot.docs.map((d) => ({ id: d.id, ...(d.data() as any) }));
-            const sessionDocs = allDocs
-              .filter((m) => m.sessionId === sessionId)
-              .sort((a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime());
-
+        const q = query(collection(db, "chat_messages"), where("sessionId", "==", sessionId));
+        unsub = onSnapshot(
+          q,
+          (snapshot) => {
+            if (cancelled) return;
+            const sessionDocs = snapshot.docs.map((d) => ({
+              id: d.id,
+              ...(d.data() as any),
+            })) as ChatMessage[];
             if (sessionDocs.length > 0) {
-              setMessages(sessionDocs);
-              // If window is minimized or closed and a new agent message arrived, increment unread
-              if (!isOpen) {
-                const agentMsgs = sessionDocs.filter((m) => m.from === "agent");
-                setUnreadCount(agentMsgs.length);
-              }
+              mergeIncomingMessages(sessionDocs);
             }
+          },
+          () => {
+            // Fallback handled by initial API fetch
           }
-        });
-      } catch (e) {
-        // Fallback to polling API
-      }
+        );
+      } catch (e) {}
     })();
 
-    // Initial load from server API
-    const loadFromApi = async () => {
-      try {
-        const res = await fetch(`/api/chat-messages?sessionId=${sessionId}`);
-        if (res.ok) {
-          const list = await res.json();
-          if (Array.isArray(list) && list.length > 0) {
-            setMessages((prev) => (list.length > prev.length ? list : prev));
-          }
+    // Initial API fallback load
+    fetch(`/api/chat-messages?sessionId=${encodeURIComponent(sessionId)}`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list) => {
+        if (Array.isArray(list) && list.length > 0) {
+          mergeIncomingMessages(list);
         }
-      } catch (e) {}
-    };
-    loadFromApi();
+      })
+      .catch(() => {});
 
     return () => {
+      cancelled = true;
       if (unsub) unsub();
     };
-  }, [isOpen]);
+  }, []);
 
-  // Auto-scroll on new message
+  // Scroll ONLY inside the chat container (never scroll the main page viewport!)
   useEffect(() => {
-    if (isOpen && messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
+    if (isOpen && messagesBoxRef.current) {
+      messagesBoxRef.current.scrollTop = messagesBoxRef.current.scrollHeight;
     }
   }, [messages, isOpen]);
 
   // Open Chat Window
   const handleOpenChat = () => {
     setIsOpen(true);
-    setIsMinimized(false);
     setBubblePromptVisible(false);
     setUnreadCount(0);
     sessionStorage.setItem("bbp_chat_dismissed", "1");
 
-    // If no messages yet, seed with initial welcome message
-    if (messages.length === 0) {
+    // Display local welcome greeting without creating phantom duplicate server writes
+    if (messages.length === 0 && !hasSeededWelcomeRef.current) {
+      hasSeededWelcomeRef.current = true;
       const welcome: ChatMessage = {
+        id: `welcome_${getSessionId()}`,
+        sessionId: getSessionId(),
         from: "agent",
-        text: agentProfile.welcomeMessage || "Hello! Welcome to Beyond Book Publishing. How can I assist with your book project today?",
+        text:
+          agentProfile.welcomeMessage ||
+          "Hello! Welcome to Beyond Book Publishing. How can I assist with your book project today?",
         timestamp: new Date().toISOString(),
       };
       setMessages([welcome]);
-      postMessageToServer("agent", welcome.text);
+      lastSeenAgentCountRef.current = 1;
     }
   };
 
@@ -231,42 +273,37 @@ export const ChatAssistant: React.FC = () => {
     setIsOpen(false);
   };
 
-  const handleMinimizeChat = () => {
-    setIsMinimized(true);
-    setIsOpen(false);
-  };
-
   // Post message to Firestore & backend server
-  const postMessageToServer = async (from: "user" | "agent", text: string) => {
+  const postMessageToServer = async (msg: ChatMessage) => {
     const sessionId = getSessionId();
-    const msgId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const now = new Date().toISOString();
+    const displayName = visitorName.trim() || `Author Visitor #${sessionId.slice(-4)}`;
 
     const payload = {
-      id: msgId,
+      id: msg.id,
       sessionId,
-      from,
-      text,
-      timestamp: now,
+      from: msg.from,
+      text: msg.text,
+      timestamp: msg.timestamp,
     };
 
     try {
       const { db } = await import("../lib/firebase");
       const { doc, setDoc } = await import("firebase/firestore");
-      await setDoc(doc(db, "chat_messages", msgId), payload);
+      await setDoc(doc(db, "chat_messages", msg.id), payload);
       await setDoc(
         doc(db, "visitor_sessions", sessionId),
         {
           sessionId,
-          lastSeen: now,
-          lastMessage: text,
-          visitorName: visitorName || `Author Visitor #${sessionId.slice(-4)}`,
+          lastSeen: msg.timestamp,
+          lastMessage: msg.text,
+          visitorName: displayName,
           email: visitorEmail || "",
-          country: geo.country,
-          countryCode: geo.countryCode,
-          flag: geo.flag,
-          city: geo.city,
-          ip: geo.ip,
+          country: geo.country || "Global",
+          countryCode: geo.countryCode || "",
+          flag: geo.flag || "🌐",
+          city: geo.city || "",
+          region: geo.region || "",
+          ip: geo.ip || "",
           isOnline: true,
         },
         { merge: true }
@@ -289,23 +326,26 @@ export const ChatAssistant: React.FC = () => {
     setIsSending(true);
     setInputValue("");
 
+    const sessionId = getSessionId();
+    const msgId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const newMsg: ChatMessage = {
+      id: msgId,
+      sessionId,
       from: "user",
       text,
       timestamp: new Date().toISOString(),
     };
 
+    const hadUserMessageBefore = messages.some((m) => m.from === "user");
     setMessages((prev) => [...prev, newMsg]);
 
-    // Send to Firestore & backend
-    await postMessageToServer("user", text);
+    await postMessageToServer(newMsg);
     setIsSending(false);
 
-    // If visitor has not provided email yet, show contact prompt after 1st user message
-    if (!visitorEmail && messages.filter((m) => m.from === "user").length === 0) {
+    if (!visitorEmail && !hadUserMessageBefore) {
       setTimeout(() => {
         setShowContactForm(true);
-      }, 1000);
+      }, 900);
     }
   };
 
@@ -319,13 +359,15 @@ export const ChatAssistant: React.FC = () => {
     }
 
     const sessionId = getSessionId();
+    const displayName = visitorName.trim() || `Author Visitor #${sessionId.slice(-4)}`;
+
     try {
       const { db } = await import("../lib/firebase");
       const { doc, setDoc } = await import("firebase/firestore");
       await setDoc(
         doc(db, "visitor_sessions", sessionId),
         {
-          visitorName: visitorName || `Author Visitor #${sessionId.slice(-4)}`,
+          visitorName: displayName,
           email: visitorEmail,
         },
         { merge: true }
@@ -338,7 +380,7 @@ export const ChatAssistant: React.FC = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           sessionId,
-          visitorName,
+          visitorName: displayName,
           email: visitorEmail,
           country: geo.country,
           countryCode: geo.countryCode,
@@ -360,10 +402,10 @@ export const ChatAssistant: React.FC = () => {
     <>
       {/* ================= FLOATING LAUNCHER BUTTON & WELCOME BUBBLE ================= */}
       <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
-        {/* Unread & Welcome Peek Bubble */}
         {bubblePromptVisible && !isOpen && (
           <div className="mb-3 max-w-xs sm:max-w-sm bg-white rounded-2xl shadow-2xl border border-gray-200/80 p-4 animate-in fade-in slide-in-from-bottom-3 duration-300 relative">
             <button
+              type="button"
               onClick={() => {
                 setBubblePromptVisible(false);
                 sessionStorage.setItem("bbp_chat_dismissed", "1");
@@ -391,7 +433,8 @@ export const ChatAssistant: React.FC = () => {
                   </span>
                 </div>
                 <p className="text-[11px] text-gray-600 mt-1 line-clamp-2 leading-relaxed">
-                  {agentProfile.welcomeMessage || "Hello! Have a question about publishing or ghostwriting? Let's chat live."}
+                  {agentProfile.welcomeMessage ||
+                    "Hello! Have a question about publishing or ghostwriting? Let's chat live."}
                 </p>
                 <span className="text-[11px] font-bold text-gold inline-flex items-center gap-1 mt-2 hover:underline">
                   Start Live Chat &rarr;
@@ -401,17 +444,16 @@ export const ChatAssistant: React.FC = () => {
           </div>
         )}
 
-        {/* Floating Bubble Button */}
         {!isOpen && (
           <button
+            type="button"
             onClick={handleOpenChat}
             className="group relative flex items-center gap-2.5 bg-navy hover:bg-[#1a2c42] text-white pl-4 pr-5 py-3.5 rounded-full shadow-2xl hover:shadow-gold/20 hover:scale-[1.02] transition-all duration-200 cursor-pointer border border-gold/40"
             aria-label="Open live chat"
           >
-            {/* Live pulsing indicator */}
             <span className="relative flex h-3 w-3">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500" />
             </span>
 
             <div className="flex items-center gap-2">
@@ -441,7 +483,7 @@ export const ChatAssistant: React.FC = () => {
 
       {/* ================= LIVE CHAT MESSENGER WINDOW ================= */}
       {isOpen && (
-        <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 w-[95vw] sm:w-[380px] md:w-[410px] h-[580px] max-h-[85vh] bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-200">
+        <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 w-[95vw] sm:w-[380px] md:w-[410px] h-[560px] max-h-[85vh] bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-200">
           {/* Header */}
           <div className="bg-gradient-to-r from-navy via-[#1a2e48] to-navy text-white p-4 border-b border-gold/30 flex items-center justify-between relative shadow-sm">
             <div className="flex items-center gap-3">
@@ -460,45 +502,31 @@ export const ChatAssistant: React.FC = () => {
                     Live
                   </span>
                 </h3>
-                <p className="text-[11px] text-gold/90 font-medium">
-                  {agentProfile.role}
-                </p>
+                <p className="text-[11px] text-gold/90 font-medium">{agentProfile.role}</p>
                 <div className="flex items-center gap-1 text-[10px] text-gray-300 mt-0.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  <span>{agentProfile.statusText || "Replies in ~2 minutes"}</span>
+                  <span>{agentProfile.statusText || "Online & ready to assist"}</span>
                 </div>
               </div>
             </div>
 
             <div className="flex items-center gap-1">
               <button
-                onClick={handleMinimizeChat}
+                type="button"
+                onClick={handleCloseChat}
                 className="p-1.5 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
                 title="Minimize chat"
               >
                 <Minus className="w-4 h-4" />
               </button>
               <button
+                type="button"
                 onClick={handleCloseChat}
                 className="p-1.5 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
                 title="Close chat"
               >
                 <X className="w-4 h-4" />
               </button>
-            </div>
-          </div>
-
-          {/* Real-time Location & Telemetry Mini Banner */}
-          <div className="bg-slate-50 border-b border-gray-100 px-3.5 py-1.5 flex items-center justify-between text-[11px] text-gray-500">
-            <div className="flex items-center gap-1.5 truncate">
-              <span className="text-sm">{geo.flag}</span>
-              <span className="font-semibold text-slate-700 truncate">
-                {geo.city ? `${geo.city}, ` : ""}{geo.country}
-              </span>
-            </div>
-            <div className="flex items-center gap-1 text-[10px] text-emerald-700 font-medium bg-emerald-50 px-2 py-0.5 rounded-full">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Direct Consultant Channel</span>
             </div>
           </div>
 
@@ -513,7 +541,7 @@ export const ChatAssistant: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowContactForm(false)}
-                  className="text-gray-400 hover:text-gray-600 text-[10px]"
+                  className="text-gray-400 hover:text-gray-600 text-[10px] cursor-pointer"
                 >
                   Skip
                 </button>
@@ -525,19 +553,21 @@ export const ChatAssistant: React.FC = () => {
                     value={visitorName}
                     onChange={(e) => setVisitorName(e.target.value)}
                     placeholder="Your Name"
-                    className="border border-gray-300 rounded-lg px-2 py-1 text-xs outline-none focus:border-navy bg-white"
+                    className="border border-gray-300 rounded-lg px-2 py-1 text-xs outline-none focus:border-navy bg-white text-gray-800"
                   />
                   <input
                     type="email"
                     value={visitorEmail}
                     onChange={(e) => setVisitorEmail(e.target.value)}
                     placeholder="Your Email"
-                    className="border border-gray-300 rounded-lg px-2 py-1 text-xs outline-none focus:border-navy bg-white"
+                    className="border border-gray-300 rounded-lg px-2 py-1 text-xs outline-none focus:border-navy bg-white text-gray-800"
                   />
                 </div>
                 <div className="flex items-center justify-between pt-0.5">
                   <span className="text-[10px] text-gray-500">
-                    {contactSavedNotice ? "✅ Saved! Consultant will follow up." : "We respect author confidentiality."}
+                    {contactSavedNotice
+                      ? "Saved! Consultant will follow up."
+                      : "We respect author confidentiality."}
                   </span>
                   <button
                     type="submit"
@@ -551,20 +581,22 @@ export const ChatAssistant: React.FC = () => {
           )}
 
           {/* Message Thread */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#fcfcfd]">
-            {/* Disclaimer & Security Badge */}
+          <div
+            ref={messagesBoxRef}
+            className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#fcfcfd]"
+          >
             <div className="text-center py-1">
-              <span className="inline-flex items-center gap-1 text-[10px] text-gray-400 bg-white border border-gray-200/80 px-2.5 py-0.5 rounded-full shadow-2xs font-mono">
+              <span className="inline-flex items-center gap-1 text-[10px] text-gray-400 bg-white border border-gray-200/80 px-2.5 py-0.5 rounded-full shadow-2xs">
                 <Shield className="w-2.5 h-2.5 text-gold" />
-                <span>256-Bit Encrypted Author Advisory Session</span>
+                <span>Private Author Advisory Channel</span>
               </span>
             </div>
 
-            {messages.map((msg, idx) => {
+            {messages.map((msg) => {
               const isAgent = msg.from === "agent";
               return (
                 <div
-                  key={msg.id || idx}
+                  key={msg.id}
                   className={`flex gap-2 items-end ${isAgent ? "justify-start" : "justify-end"}`}
                 >
                   {isAgent && (
@@ -575,20 +607,25 @@ export const ChatAssistant: React.FC = () => {
                     />
                   )}
 
-                  <div className={`max-w-[78%] flex flex-col ${isAgent ? "items-start" : "items-end"}`}>
+                  <div
+                    className={`max-w-[78%] flex flex-col ${isAgent ? "items-start" : "items-end"}`}
+                  >
                     <div className="flex items-center gap-1.5 mb-1 px-1">
                       <span className="text-[10px] font-bold text-gray-500">
                         {isAgent ? agentProfile.name : visitorName || "You"}
                       </span>
                       <span className="text-[9px] text-gray-400">
                         {msg.timestamp
-                          ? new Date(msg.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                          ? new Date(msg.timestamp).toLocaleTimeString([], {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })
                           : ""}
                       </span>
                     </div>
 
                     <div
-                      className={`p-3 rounded-2xl text-xs leading-relaxed shadow-xs ${
+                      className={`p-3 rounded-2xl text-xs leading-relaxed shadow-xs whitespace-pre-wrap break-words ${
                         isAgent
                           ? "bg-white text-gray-800 border border-gray-200/90 rounded-bl-xs"
                           : "bg-navy text-white rounded-br-xs"
@@ -607,8 +644,6 @@ export const ChatAssistant: React.FC = () => {
                 </div>
               );
             })}
-
-            <div ref={messagesEndRef} />
           </div>
 
           {/* Quick Suggestion Chips */}
@@ -640,7 +675,6 @@ export const ChatAssistant: React.FC = () => {
                 onChange={(e) => setInputValue(e.target.value)}
                 placeholder="Type your message to the consultant..."
                 className="flex-1 bg-gray-50 border border-gray-200 focus:bg-white focus:border-navy rounded-xl px-3.5 py-2.5 text-xs text-gray-800 outline-none transition-colors"
-                autoFocus
               />
               <button
                 type="submit"

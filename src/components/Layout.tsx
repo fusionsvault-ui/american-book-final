@@ -229,11 +229,11 @@ export const Layout: React.FC<LayoutProps> = ({
   }, []);
 
   return (
-    <div className="min-h-screen bg-white text-navy flex flex-col font-sans" id="layout-root">
+    <div className="min-h-screen bg-white text-navy flex flex-col font-sans overflow-x-clip" id="layout-root">
       <ScrollToTop />
       {/* Top Review/Trust Banner */}
       <div
-        className="bg-[#121212] text-white py-2.5 px-3 w-full flex items-center justify-center gap-2 md:gap-3 text-xs md:text-sm font-medium"
+        className="bg-[#0b0d26] text-white py-2 px-3 w-full flex items-center justify-center gap-2 md:gap-3 text-xs font-medium border-b border-white/10"
         id="top-trust-banner"
       >
         <WavingFlag size="lg" />

@@ -6,8 +6,16 @@
   --color-gold-hover: rgb(230, 172, 0);
   --color-cream: rgb(247, 244, 237);
   --color-navy-light: rgb(15, 20, 60);
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-serif: "Playfair Display", Georgia, serif;
+}
+
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 body {

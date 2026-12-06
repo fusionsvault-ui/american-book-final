@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Link } from "wouter";
 import { useCMS, CMSData, fallbackCMSData } from "../components/CMSContext";
 import { BlogPostItem, TestimonialItem, PortfolioBookItem, PricingPackageItem, CustomPageItem } from "../types";
@@ -233,7 +233,7 @@ export const AdminDashboard: React.FC = () => {
   // Live Chat Management State
   const [chatSessions, setChatSessions] = useState<ChatSessionItem[]>([]);
   const [activeChatSessionId, setActiveChatSessionId] = useState<string>("");
-  const [liveVisitorCount, setLiveVisitorCount] = useState(1);
+  const [liveVisitorCount, setLiveVisitorCount] = useState(0);
   const [adminReplyText, setAdminReplyText] = useState("");
   const [isSendingReply, setIsSendingReply] = useState(false);
   const [chatSearchQuery, setChatSearchQuery] = useState("");
@@ -242,6 +242,95 @@ export const AdminDashboard: React.FC = () => {
   const [agentProfileSavedNotice, setAgentProfileSavedNotice] = useState(false);
   const [leadConvertedNotice, setLeadConvertedNotice] = useState(false);
 
+  const adminMessagesBoxRef = useRef<HTMLDivElement>(null);
+  const adminReplyInputRef = useRef<HTMLTextAreaElement>(null);
+  const chatMessagesCacheRef = useRef<any[]>([]);
+  const visitorSessionsCacheRef = useRef<Record<string, any>>({});
+
+  // Helper: Deterministically merge cached Firestore messages + visitor sessions without jumping active chat
+  const rebuildChatSessions = () => {
+    const sessionMap: Record<string, any> = {};
+
+    for (const msg of chatMessagesCacheRef.current) {
+      const sId = msg.sessionId || "default";
+      if (!sessionMap[sId]) {
+        sessionMap[sId] = {
+          sessionId: sId,
+          visitorName: `Author Visitor #${sId.slice(-4)}`,
+          messages: [],
+          lastMessage: "",
+          lastTimestamp: msg.timestamp || new Date().toISOString(),
+          isOnline: true,
+        };
+      }
+      sessionMap[sId].messages.push(msg);
+    }
+
+    // Sort messages inside each session strictly by timestamp ascending & deduplicate by id
+    for (const sId of Object.keys(sessionMap)) {
+      const dedup = new Map<string, any>();
+      for (const m of sessionMap[sId].messages) {
+        const key = m.id || `${m.from}_${m.timestamp}_${m.text}`;
+        dedup.set(key, m);
+      }
+      const sortedMsgs = Array.from(dedup.values()).sort(
+        (a: any, b: any) =>
+          new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
+      );
+      sessionMap[sId].messages = sortedMsgs;
+      const latest = sortedMsgs[sortedMsgs.length - 1];
+      if (latest) {
+        sessionMap[sId].lastMessage = latest.text || "";
+        sessionMap[sId].lastTimestamp = latest.timestamp || sessionMap[sId].lastTimestamp;
+      }
+    }
+
+    for (const [docId, rawData] of Object.entries(visitorSessionsCacheRef.current)) {
+      const sData: any = rawData || {};
+      const existing = sessionMap[docId];
+      const lastSeenMs = sData.lastSeen ? new Date(sData.lastSeen).getTime() : 0;
+      const isOnline = lastSeenMs > 0 ? Date.now() - lastSeenMs < 180000 : false;
+      const existingTs = existing?.lastTimestamp ? new Date(existing.lastTimestamp).getTime() : 0;
+      const latestTs = Math.max(existingTs, lastSeenMs);
+
+      sessionMap[docId] = {
+        sessionId: docId,
+        visitorName: sData.visitorName || existing?.visitorName || `Author Visitor #${docId.slice(-4)}`,
+        email: sData.email || existing?.email || "",
+        phone: sData.phone || existing?.phone || "",
+        ip: sData.ip || existing?.ip || "Online",
+        country: sData.country || existing?.country || "Visitor",
+        countryCode: sData.countryCode || existing?.countryCode || "",
+        flag: sData.flag || existing?.flag || "🌐",
+        city: sData.city || existing?.city || "",
+        region: sData.region || existing?.region || "",
+        browser: sData.browser || existing?.browser || "Web Browser",
+        device: sData.device || existing?.device || "Desktop",
+        currentPage: sData.currentPage || existing?.currentPage || "/",
+        notes: sData.notes || existing?.notes || "",
+        messages: existing?.messages || [],
+        lastMessage: existing?.lastMessage || sData.lastMessage || "Active on site",
+        lastTimestamp: latestTs > 0 ? new Date(latestTs).toISOString() : new Date().toISOString(),
+        isOnline,
+      };
+    }
+
+    const sessionsList = Object.values(sessionMap).sort(
+      (a: any, b: any) =>
+        new Date(b.lastTimestamp || 0).getTime() - new Date(a.lastTimestamp || 0).getTime()
+    );
+
+    setChatSessions(sessionsList);
+    setLiveVisitorCount(sessionsList.filter((s: any) => s.isOnline).length);
+
+    // Keep user's selected chat locked in — NEVER jump away when updates arrive!
+    setActiveChatSessionId((prev) => {
+      if (prev && sessionsList.some((s: any) => s.sessionId === prev)) {
+        return prev;
+      }
+      return sessionsList[0]?.sessionId || "";
+    });
+  };
 
   // Sync formData with cms changes
   useEffect(() => {
@@ -277,57 +366,64 @@ export const AdminDashboard: React.FC = () => {
     };
   }, [isAuthenticated]);
 
-  // Live Chat Polling & Real-time Firestore sync
+  // Live Chat Real-Time Firestore Listeners (no stale closure, no polling jumps!)
   useEffect(() => {
     if (!isAuthenticated) return;
-    fetchChatSessions();
-    const interval = setInterval(fetchChatSessions, 4000);
 
     let unsubChat: (() => void) | undefined;
     let unsubVisitor: (() => void) | undefined;
+    let cancelled = false;
+
     (async () => {
       try {
         const { db } = await import("../lib/firebase");
         const { collection, onSnapshot } = await import("firebase/firestore");
-        unsubChat = onSnapshot(collection(db, "chat_messages"), () => {
-          fetchChatSessions();
-        }, (err) => {
-          console.warn("[CHAT] Realtime Firestore sync error:", err);
-        });
-        unsubVisitor = onSnapshot(collection(db, "visitor_sessions"), () => {
-          fetchChatSessions();
-        }, (err) => {
-          console.warn("[VISITOR] Realtime Firestore sync error:", err);
-        });
-      } catch (e) {}
+        if (cancelled) return;
+
+        unsubChat = onSnapshot(
+          collection(db, "chat_messages"),
+          (snap) => {
+            if (cancelled) return;
+            chatMessagesCacheRef.current = snap.docs.map((d) => ({
+              id: d.id,
+              ...d.data(),
+            }));
+            rebuildChatSessions();
+          },
+          (err) => {
+            console.warn("[CHAT] Realtime Firestore messages error:", err);
+          }
+        );
+
+        unsubVisitor = onSnapshot(
+          collection(db, "visitor_sessions"),
+          (snap) => {
+            if (cancelled) return;
+            const map: Record<string, any> = {};
+            snap.docs.forEach((d) => {
+              map[d.id] = d.data();
+            });
+            visitorSessionsCacheRef.current = map;
+            rebuildChatSessions();
+          },
+          (err) => {
+            console.warn("[VISITOR] Realtime Firestore sessions error:", err);
+          }
+        );
+      } catch (e) {
+        fetchChatSessions();
+      }
     })();
 
     return () => {
-      clearInterval(interval);
+      cancelled = true;
       if (unsubChat) unsubChat();
       if (unsubVisitor) unsubVisitor();
     };
   }, [isAuthenticated]);
 
   const fetchChatSessions = async () => {
-    try {
-      const res = await fetch("/api/chat/sessions");
-      if (res.ok) {
-        const data = await res.json();
-        if (data.sessions && data.sessions.length > 0) {
-          setLiveVisitorCount(data.activeCount || data.sessions.length);
-          setChatSessions(data.sessions);
-          if (!activeChatSessionId && data.sessions.length > 0) {
-            setActiveChatSessionId(data.sessions[0].sessionId);
-          }
-          return;
-        }
-      }
-    } catch (e) {
-      // Ignored
-    }
-
-    // Direct Firestore fallback for Vercel / serverless deployments
+    // Primary: Direct Firestore read so Admin always sees the true database state
     try {
       const { db } = await import("../lib/firebase");
       const { collection, getDocs } = await import("firebase/firestore");
@@ -336,70 +432,37 @@ export const AdminDashboard: React.FC = () => {
         getDocs(collection(db, "visitor_sessions")),
       ]);
 
-      const sessionMap: Record<string, any> = {};
-      if (!msgSnap.empty) {
-        for (const doc of msgSnap.docs) {
-          const msg: any = { id: doc.id, ...doc.data() };
-          const sId = msg.sessionId || "default";
-          if (!sessionMap[sId]) {
-            sessionMap[sId] = {
-              sessionId: sId,
-              visitorName: `Visitor #${sId.slice(-4)}`,
-              messages: [],
-              lastMessage: "",
-              lastTimestamp: msg.timestamp || new Date().toISOString(),
-              isOnline: true,
-            };
-          }
-          sessionMap[sId].messages.push(msg);
-          sessionMap[sId].lastMessage = msg.text;
-          sessionMap[sId].lastTimestamp = msg.timestamp || new Date().toISOString();
-        }
-      }
-
-      if (!sessSnap.empty) {
-        for (const doc of sessSnap.docs) {
-          const sData: any = doc.data();
-          const existing = sessionMap[doc.id];
-          const isOnline = sData.lastSeen
-            ? Date.now() - new Date(sData.lastSeen).getTime() < 180000
-            : true;
-          sessionMap[doc.id] = {
-            sessionId: doc.id,
-            visitorName: sData.visitorName || existing?.visitorName || `Visitor #${doc.id.slice(-4)}`,
-            email: sData.email || existing?.email || "",
-            phone: sData.phone || existing?.phone || "",
-            ip: sData.ip || existing?.ip || "Online",
-            country: sData.country || existing?.country || "Visitor",
-            countryCode: sData.countryCode || existing?.countryCode || "",
-            flag: sData.flag || existing?.flag || "🌐",
-            city: sData.city || existing?.city || "",
-            region: sData.region || existing?.region || "",
-            browser: sData.browser || existing?.browser || "Web Browser",
-            device: sData.device || existing?.device || "Desktop",
-            currentPage: sData.currentPage || existing?.currentPage || "/",
-            notes: sData.notes || existing?.notes || "",
-            messages: existing?.messages || [],
-            lastMessage: existing?.lastMessage || sData.lastMessage || "Active on site",
-            lastTimestamp: existing?.lastTimestamp || sData.lastSeen || new Date().toISOString(),
-            isOnline,
-          };
-        }
-      }
-
-      const sessionsList = Object.values(sessionMap).sort((a: any, b: any) =>
-        new Date(b.lastTimestamp).getTime() - new Date(a.lastTimestamp).getTime()
-      );
-      if (sessionsList.length > 0) {
-        setChatSessions(sessionsList);
-        setLiveVisitorCount(Math.max(1, sessionsList.length));
-        if (!activeChatSessionId) {
-          setActiveChatSessionId(sessionsList[0].sessionId);
-        }
-      }
+      chatMessagesCacheRef.current = msgSnap.docs.map((d) => ({
+        id: d.id,
+        ...d.data(),
+      }));
+      const map: Record<string, any> = {};
+      sessSnap.docs.forEach((d) => {
+        map[d.id] = d.data();
+      });
+      visitorSessionsCacheRef.current = map;
+      rebuildChatSessions();
+      return;
     } catch (fbErr) {
-      console.warn("[CHAT] Direct Firestore session fetch error:", fbErr);
+      console.warn("[CHAT] Direct Firestore session fetch error, trying API:", fbErr);
     }
+
+    // Fallback: Server API
+    try {
+      const res = await fetch("/api/chat/sessions");
+      if (res.ok) {
+        const data = await res.json();
+        if (data.sessions && data.sessions.length > 0) {
+          setLiveVisitorCount(data.activeCount || data.sessions.length);
+          setChatSessions(data.sessions);
+          setActiveChatSessionId((prev) =>
+            prev && data.sessions.some((s: any) => s.sessionId === prev)
+              ? prev
+              : data.sessions[0].sessionId
+          );
+        }
+      }
+    } catch (e) {}
   };
 
   const fetchLeads = async () => {
@@ -563,28 +626,41 @@ export const AdminDashboard: React.FC = () => {
 
   // ================= LIVE CHAT ADMIN REPLY =================
   const handleSendAdminReply = async () => {
-    if (!adminReplyText.trim() || !activeChatSessionId) return;
-    setIsSendingReply(true);
+    const targetSessionId = activeChatSessionId || currentChatSession?.sessionId || "";
     const text = adminReplyText.trim();
+    if (!text || !targetSessionId || isSendingReply) return;
+
+    setIsSendingReply(true);
+    setAdminReplyText("");
+
     const msgId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const now = new Date().toISOString();
+    const newMsg = {
+      id: msgId,
+      sessionId: targetSessionId,
+      from: "agent",
+      text,
+      timestamp: now,
+    };
+
+    // Optimistic immediate UI append so replying feels instantaneous
+    chatMessagesCacheRef.current = [...chatMessagesCacheRef.current, newMsg];
+    rebuildChatSessions();
 
     try {
       const { db } = await import("../lib/firebase");
       const { doc, setDoc } = await import("firebase/firestore");
-      await setDoc(doc(db, "chat_messages", msgId), {
-        id: msgId,
-        sessionId: activeChatSessionId,
-        from: "agent",
-        text,
-        timestamp: now,
-      });
-      await setDoc(doc(db, "visitor_sessions", activeChatSessionId), {
-        sessionId: activeChatSessionId,
-        agentConnected: true,
-        lastSeen: now,
-        lastMessage: text,
-      }, { merge: true });
+      await setDoc(doc(db, "chat_messages", msgId), newMsg);
+      await setDoc(
+        doc(db, "visitor_sessions", targetSessionId),
+        {
+          sessionId: targetSessionId,
+          agentConnected: true,
+          lastSeen: now,
+          lastMessage: text,
+        },
+        { merge: true }
+      );
     } catch (e) {
       console.warn("Direct Firestore admin reply sync:", e);
     }
@@ -594,16 +670,15 @@ export const AdminDashboard: React.FC = () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          sessionId: activeChatSessionId,
+          sessionId: targetSessionId,
           text,
         }),
       });
     } catch (err) {
       // API error fallback
     } finally {
-      setAdminReplyText("");
-      await fetchChatSessions();
       setIsSendingReply(false);
+      adminReplyInputRef.current?.focus();
     }
   };
 
@@ -919,10 +994,21 @@ export const AdminDashboard: React.FC = () => {
   // ================= DETAILED SERVICE EDITOR =================
   const handleSaveServiceDetails = async () => {
     if (!editingService) return;
+    const syncedService: ServiceItem = editingService.editorialContent
+      ? {
+          ...editingService,
+          tagline: editingService.editorialContent.h1 || editingService.tagline,
+          description:
+            editingService.editorialContent.leadParagraphs?.[0] || editingService.description,
+        }
+      : editingService;
+
     const base = (formData.services && formData.services.length > 0) ? formData.services : SERVICES;
-    const updatedServices = base.map((s) =>
-      s.slug === editingService.slug ? editingService : s
-    );
+    const exists = base.some((s) => s.slug === syncedService.slug);
+    const updatedServices = exists
+      ? base.map((s) => (s.slug === syncedService.slug ? syncedService : s))
+      : [syncedService, ...base];
+
     const updatedData = { ...formData, services: updatedServices };
     setFormData(updatedData);
     await handleSaveAll(updatedData);
@@ -1253,6 +1339,13 @@ export const AdminDashboard: React.FC = () => {
   const currentChatSession = useMemo(() => {
     return chatSessions.find((s) => s.sessionId === activeChatSessionId) || chatSessions[0] || null;
   }, [chatSessions, activeChatSessionId]);
+
+  // Keep ONLY the admin messages container scrolled to bottom (never jump the page!)
+  useEffect(() => {
+    if (activeTab === "live_chat" && adminMessagesBoxRef.current) {
+      adminMessagesBoxRef.current.scrollTop = adminMessagesBoxRef.current.scrollHeight;
+    }
+  }, [activeTab, currentChatSession?.sessionId, currentChatSession?.messages?.length]);
 
   // ================= CENTRALIZED SEO & NO-INDEX STATE & HELPERS =================
   const [propagationFeedback, setPropagationFeedback] = useState<string | null>(null);
@@ -2560,6 +2653,7 @@ export const AdminDashboard: React.FC = () => {
                           return (
                             <button
                               key={session.sessionId}
+                              type="button"
                               onClick={() => setActiveChatSessionId(session.sessionId)}
                               className={`w-full text-left p-3 transition-colors cursor-pointer block ${
                                 isSelected ? "bg-white border-l-4 border-navy shadow-xs" : "hover:bg-gray-100/70"
@@ -2643,18 +2737,22 @@ export const AdminDashboard: React.FC = () => {
                       </div>
 
                       {/* Messages Flow */}
-                      <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#fcfcfd]" style={{ maxHeight: 380 }}>
+                      <div
+                        ref={adminMessagesBoxRef}
+                        className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#fcfcfd]"
+                        style={{ maxHeight: 380 }}
+                      >
                         {(!currentChatSession.messages || currentChatSession.messages.length === 0) ? (
                           <div className="text-center p-8 text-gray-400 text-xs">
                             No messages in this conversation yet. Send the first greeting below!
                           </div>
                         ) : (
-                          currentChatSession.messages.map((msg, mIdx) => {
+                          currentChatSession.messages.map((msg: any, mIdx: number) => {
                             const isAgent = msg.from === "agent";
                             const agentName = formData.agent_profile?.name || "Consultant (You)";
                             return (
                               <div
-                                key={mIdx}
+                                key={msg.id || mIdx}
                                 className={`flex flex-col ${isAgent ? "items-end" : "items-start"}`}
                               >
                                 <span className="text-[10px] text-gray-400 mb-0.5 px-1 font-semibold flex items-center gap-1">
@@ -2667,7 +2765,7 @@ export const AdminDashboard: React.FC = () => {
                                   )}
                                 </span>
                                 <div
-                                  className={`max-w-md p-3 rounded-2xl text-xs leading-relaxed shadow-xs ${
+                                  className={`max-w-md p-3 rounded-2xl text-xs leading-relaxed shadow-xs whitespace-pre-wrap break-words ${
                                     isAgent
                                       ? "bg-navy text-white rounded-tr-none"
                                       : "bg-white text-gray-800 border border-gray-200 rounded-tl-none"
@@ -2695,7 +2793,10 @@ export const AdminDashboard: React.FC = () => {
                           <button
                             key={cIdx}
                             type="button"
-                            onClick={() => setAdminReplyText(canned)}
+                            onClick={() => {
+                              setAdminReplyText(canned);
+                              adminReplyInputRef.current?.focus();
+                            }}
                             className="whitespace-nowrap text-[10px] bg-white hover:bg-gold/10 hover:border-gold/50 text-navy border border-gray-200 px-2.5 py-1 rounded-md transition-colors cursor-pointer flex-shrink-0"
                           >
                             {canned.slice(0, 32)}...
@@ -2707,6 +2808,7 @@ export const AdminDashboard: React.FC = () => {
                       <div className="p-3.5 border-t border-gray-200 bg-white">
                         <div className="flex gap-2">
                           <textarea
+                            ref={adminReplyInputRef}
                             rows={2}
                             value={adminReplyText}
                             onChange={(e) => setAdminReplyText(e.target.value)}
@@ -2720,6 +2822,7 @@ export const AdminDashboard: React.FC = () => {
                             className="flex-1 border border-gray-300 rounded-xl p-2.5 text-xs outline-none focus:border-navy resize-none text-slate-800"
                           />
                           <button
+                            type="button"
                             onClick={handleSendAdminReply}
                             disabled={isSendingReply || !adminReplyText.trim()}
                             className="bg-navy hover:bg-[#1a2c42] disabled:opacity-50 text-white font-bold px-4 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs"
@@ -2729,7 +2832,7 @@ export const AdminDashboard: React.FC = () => {
                           </button>
                         </div>
                         <p className="text-[10px] text-gray-400 mt-1 italic">
-                          Instant delivery: Displays in visitor's live widget in real time without bot interruption.
+                          Instant delivery: Displays in visitor&apos;s live widget in real time without bot interruption.
                         </p>
                       </div>
                     </>
@@ -3155,14 +3258,271 @@ export const AdminDashboard: React.FC = () => {
 
                       <div>
                         <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-                          Full Editorial Description
+                          Full Editorial Description (Summary / Card Preview)
                         </label>
                         <textarea
-                          rows={5}
+                          rows={4}
                           value={editingService.description}
                           onChange={(e) => setEditingService({ ...editingService, description: e.target.value })}
                           className="w-full border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none focus:border-[#2271b1]"
                         />
+                      </div>
+
+                      {/* Live Page Structured Editorial Content (H1, Lead Paragraphs, H2/H3 Sections & Bullets) */}
+                      <div className="bg-amber-50/50 p-5 rounded-xl border border-gold/40 space-y-5">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gold/30 pb-3">
+                          <div>
+                            <h3 className="font-bold text-navy text-sm flex items-center gap-2">
+                              <FileText className="w-4 h-4 text-gold" />
+                              <span>Live Page Editorial Content (H1, H2, H3 &amp; Paragraphs)</span>
+                            </h3>
+                            <p className="text-[11px] text-gray-500 mt-0.5">
+                              This exact content is displayed live on /services/{editingService.slug}. Changes reflect immediately after saving.
+                            </p>
+                          </div>
+                          {!editingService.editorialContent ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditingService({
+                                  ...editingService,
+                                  editorialContent: {
+                                    eyebrow: editingService.category || editingService.title,
+                                    h1: editingService.title,
+                                    leadParagraphs: [editingService.description || ""],
+                                    sections: [
+                                      {
+                                        heading: "Section Heading",
+                                        headingLevel: "h2",
+                                        paragraphs: ["Write section content here..."],
+                                      },
+                                    ],
+                                  },
+                                })
+                              }
+                              className="bg-navy text-white text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-gold hover:text-navy transition-colors cursor-pointer"
+                            >
+                              + Enable Custom Page Sections
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const ec = editingService.editorialContent!;
+                                setEditingService({
+                                  ...editingService,
+                                  editorialContent: {
+                                    ...ec,
+                                    sections: [
+                                      ...ec.sections,
+                                      {
+                                        heading: "New Section Heading",
+                                        headingLevel: "h2",
+                                        paragraphs: [""],
+                                      },
+                                    ],
+                                  },
+                                });
+                              }}
+                              className="bg-navy text-white text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-gold hover:text-navy transition-colors cursor-pointer"
+                            >
+                              + Add H2/H3 Section
+                            </button>
+                          )}
+                        </div>
+
+                        {editingService.editorialContent && (
+                          <div className="space-y-4">
+                            <div className="grid sm:grid-cols-3 gap-3">
+                              <div>
+                                <label className="block font-bold text-gray-700 mb-1">Eyebrow Label</label>
+                                <input
+                                  type="text"
+                                  value={editingService.editorialContent.eyebrow}
+                                  onChange={(e) =>
+                                    setEditingService({
+                                      ...editingService,
+                                      editorialContent: {
+                                        ...editingService.editorialContent!,
+                                        eyebrow: e.target.value,
+                                      },
+                                    })
+                                  }
+                                  className="w-full bg-white border border-gray-300 rounded-lg p-2 text-xs text-navy font-semibold"
+                                />
+                              </div>
+                              <div className="sm:col-span-2">
+                                <label className="block font-bold text-gray-700 mb-1">Main Page H1 Heading</label>
+                                <input
+                                  type="text"
+                                  value={editingService.editorialContent.h1}
+                                  onChange={(e) =>
+                                    setEditingService({
+                                      ...editingService,
+                                      editorialContent: {
+                                        ...editingService.editorialContent!,
+                                        h1: e.target.value,
+                                      },
+                                    })
+                                  }
+                                  className="w-full bg-white border border-gray-300 rounded-lg p-2 text-sm font-serif font-bold text-navy"
+                                />
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="block font-bold text-gray-700 mb-1">
+                                Intro / Lead Paragraphs (separate paragraphs with a blank line)
+                              </label>
+                              <textarea
+                                rows={5}
+                                value={(editingService.editorialContent.leadParagraphs || []).join("\n\n")}
+                                onChange={(e) =>
+                                  setEditingService({
+                                    ...editingService,
+                                    editorialContent: {
+                                      ...editingService.editorialContent!,
+                                      leadParagraphs: e.target.value.split("\n\n"),
+                                    },
+                                  })
+                                }
+                                className="w-full bg-white border border-gray-300 rounded-lg p-3 text-xs text-gray-700 leading-relaxed"
+                              />
+                            </div>
+
+                            {/* Individual H2/H3 Sections */}
+                            <div className="space-y-4">
+                              {(editingService.editorialContent.sections || []).map((sec, sIdx) => (
+                                <div
+                                  key={sIdx}
+                                  className="bg-white border border-gray-200 rounded-xl p-4 space-y-3 shadow-2xs"
+                                >
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <select
+                                      value={sec.headingLevel || "h2"}
+                                      onChange={(e) => {
+                                        const ec = editingService.editorialContent!;
+                                        const next = [...ec.sections];
+                                        next[sIdx] = {
+                                          ...sec,
+                                          headingLevel: e.target.value as "h2" | "h3",
+                                        };
+                                        setEditingService({
+                                          ...editingService,
+                                          editorialContent: { ...ec, sections: next },
+                                        });
+                                      }}
+                                      className="bg-navy text-gold font-bold text-[11px] uppercase px-2.5 py-1.5 rounded border border-navy"
+                                    >
+                                      <option value="h2">H2</option>
+                                      <option value="h3">H3</option>
+                                    </select>
+                                    <input
+                                      type="text"
+                                      value={sec.heading}
+                                      onChange={(e) => {
+                                        const ec = editingService.editorialContent!;
+                                        const next = [...ec.sections];
+                                        next[sIdx] = { ...sec, heading: e.target.value };
+                                        setEditingService({
+                                          ...editingService,
+                                          editorialContent: { ...ec, sections: next },
+                                        });
+                                      }}
+                                      placeholder="Section Heading"
+                                      className="flex-1 font-serif font-bold text-sm text-navy border border-gray-300 rounded-lg px-3 py-1.5 outline-none focus:border-[#2271b1]"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const ec = editingService.editorialContent!;
+                                        const next = ec.sections.filter((_, idx) => idx !== sIdx);
+                                        setEditingService({
+                                          ...editingService,
+                                          editorialContent: { ...ec, sections: next },
+                                        });
+                                      }}
+                                      className="p-1.5 text-gray-400 hover:text-red-600 cursor-pointer"
+                                      title="Delete section"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  </div>
+
+                                  <div>
+                                    <label className="block text-[11px] font-bold text-gray-600 mb-1">
+                                      Paragraphs (blank line between paragraphs)
+                                    </label>
+                                    <textarea
+                                      rows={4}
+                                      value={(sec.paragraphs || []).join("\n\n")}
+                                      onChange={(e) => {
+                                        const ec = editingService.editorialContent!;
+                                        const next = [...ec.sections];
+                                        next[sIdx] = {
+                                          ...sec,
+                                          paragraphs: e.target.value.split("\n\n"),
+                                        };
+                                        setEditingService({
+                                          ...editingService,
+                                          editorialContent: { ...ec, sections: next },
+                                        });
+                                      }}
+                                      className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 text-xs text-gray-700 leading-relaxed outline-none focus:bg-white"
+                                    />
+                                  </div>
+
+                                  <div className="grid sm:grid-cols-2 gap-3">
+                                    <div>
+                                      <label className="block text-[11px] font-bold text-gray-600 mb-1">
+                                        Bullet List Intro (optional)
+                                      </label>
+                                      <input
+                                        type="text"
+                                        value={sec.bulletIntro || ""}
+                                        onChange={(e) => {
+                                          const ec = editingService.editorialContent!;
+                                          const next = [...ec.sections];
+                                          next[sIdx] = { ...sec, bulletIntro: e.target.value };
+                                          setEditingService({
+                                            ...editingService,
+                                            editorialContent: { ...ec, sections: next },
+                                          });
+                                        }}
+                                        placeholder="e.g. A well-marketed Instagram can:"
+                                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2 text-xs text-gray-700 outline-none focus:bg-white"
+                                      />
+                                    </div>
+                                    <div>
+                                      <label className="block text-[11px] font-bold text-gray-600 mb-1">
+                                        Bullet Points (one per line, optional)
+                                      </label>
+                                      <textarea
+                                        rows={3}
+                                        value={(sec.bullets || []).join("\n")}
+                                        onChange={(e) => {
+                                          const ec = editingService.editorialContent!;
+                                          const next = [...ec.sections];
+                                          const rawVal = e.target.value;
+                                          next[sIdx] = {
+                                            ...sec,
+                                            bullets: rawVal.length > 0 ? rawVal.split("\n") : undefined,
+                                          };
+                                          setEditingService({
+                                            ...editingService,
+                                            editorialContent: { ...ec, sections: next },
+                                          });
+                                        }}
+                                        placeholder="One bullet per line..."
+                                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2 text-xs text-gray-700 outline-none focus:bg-white"
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       {/* Benefits Bullets List */}
@@ -3692,7 +4052,7 @@ export const AdminDashboard: React.FC = () => {
                         { label: "Portfolio", href: "/portfolio" },
                         { label: "Pricing", href: "/pricing" },
                         { label: "Blog", href: "/blog" },
-                        { label: "Testimonials", href: "/testimonials" },
+                        { label: "FAQ", href: "/faq" },
                         { label: "Contact", href: "/contact" },
                       ];
                       updateField("nav_links", defaultLinks);
@@ -4400,43 +4760,179 @@ export const AdminDashboard: React.FC = () => {
                 </div>
               )}
 
-              {/* About Us Editor */}
-              {pagesSubTab === "about" && (
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
-                  <h3 className="font-serif font-bold text-navy text-lg border-b border-gray-200 pb-2">
-                    About Us Story &amp; Manifesto
-                  </h3>
-                  <div className="space-y-4 text-xs">
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">About Page Headline</label>
-                      <input
-                        type="text"
-                        value={formData.about_headline}
-                        onChange={(e) => updateField("about_headline", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-serif font-bold text-navy outline-none"
-                      />
+              {/* About Us Editor (100% synced with live /about page) */}
+              {pagesSubTab === "about" && (() => {
+                const aboutContent = formData.about_page_content || fallbackCMSData.about_page_content!;
+                const updateAboutContent = (patch: Partial<NonNullable<CMSData["about_page_content"]>>) => {
+                  const nextAbout = { ...aboutContent, ...patch };
+                  setFormData((prev) => ({
+                    ...prev,
+                    about_page_content: nextAbout,
+                    about_headline: nextAbout.overview_heading,
+                    about_description: nextAbout.hero_subtext,
+                    about_story_p1: nextAbout.overview_paragraphs[0] || prev.about_story_p1,
+                    about_story_p2: nextAbout.overview_paragraphs[1] || prev.about_story_p2,
+                  }));
+                };
+
+                return (
+                  <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-3">
+                      <div>
+                        <h3 className="font-serif font-bold text-navy text-lg">
+                          About Us Live Page Content (/about)
+                        </h3>
+                        <p className="text-xs text-gray-500 mt-0.5">
+                          Displays and updates every heading and paragraph live on the About Us page.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href="/about"
+                          target="_blank"
+                          className="bg-gray-100 hover:bg-gray-200 text-navy text-xs font-bold px-3 py-2 rounded-lg flex items-center gap-1.5"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>View Live /about</span>
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => handleSaveAll()}
+                          className="bg-[#2271b1] hover:bg-[#135e96] text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        >
+                          <Save className="w-3.5 h-3.5" />
+                          <span>Save About Us Live</span>
+                        </button>
+                      </div>
                     </div>
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Story Paragraph 1</label>
-                      <textarea
-                        rows={4}
-                        value={formData.about_story_p1}
-                        onChange={(e) => updateField("about_story_p1", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Story Paragraph 2</label>
-                      <textarea
-                        rows={4}
-                        value={formData.about_story_p2}
-                        onChange={(e) => updateField("about_story_p2", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none"
-                      />
+
+                    <div className="space-y-5 text-xs">
+                      <div className="grid sm:grid-cols-3 gap-4">
+                        <div>
+                          <label className="block font-bold text-gray-700 mb-1">Hero Eyebrow</label>
+                          <input
+                            type="text"
+                            value={aboutContent.hero_eyebrow}
+                            onChange={(e) => updateAboutContent({ hero_eyebrow: e.target.value })}
+                            className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 text-navy font-bold outline-none focus:bg-white"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block font-bold text-gray-700 mb-1">Hero Main H1 Heading</label>
+                          <input
+                            type="text"
+                            value={aboutContent.hero_h1}
+                            onChange={(e) => updateAboutContent({ hero_h1: e.target.value })}
+                            className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-serif font-bold text-base text-navy outline-none focus:bg-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-gray-700 mb-1">Hero Lead Description</label>
+                        <textarea
+                          rows={3}
+                          value={aboutContent.hero_subtext}
+                          onChange={(e) => updateAboutContent({ hero_subtext: e.target.value })}
+                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none focus:bg-white"
+                        />
+                      </div>
+
+                      {/* Section 1 */}
+                      <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3">
+                        <label className="block font-bold text-navy uppercase tracking-wider">
+                          Section 1 — Overview &amp; Self-Publishing Model (H2)
+                        </label>
+                        <input
+                          type="text"
+                          value={aboutContent.overview_heading}
+                          onChange={(e) => updateAboutContent({ overview_heading: e.target.value })}
+                          className="w-full bg-white border border-gray-300 rounded-lg p-2.5 font-serif font-bold text-navy outline-none"
+                        />
+                        <textarea
+                          rows={6}
+                          value={aboutContent.overview_paragraphs.join("\n\n")}
+                          onChange={(e) =>
+                            updateAboutContent({
+                              overview_paragraphs: e.target.value.split("\n\n"),
+                            })
+                          }
+                          className="w-full bg-white border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none"
+                        />
+                      </div>
+
+                      {/* Section 2 */}
+                      <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3">
+                        <label className="block font-bold text-navy uppercase tracking-wider">
+                          Section 2 — How We Assist Authors (H2)
+                        </label>
+                        <input
+                          type="text"
+                          value={aboutContent.assist_heading}
+                          onChange={(e) => updateAboutContent({ assist_heading: e.target.value })}
+                          className="w-full bg-white border border-gray-300 rounded-lg p-2.5 font-serif font-bold text-navy outline-none"
+                        />
+                        <textarea
+                          rows={5}
+                          value={aboutContent.assist_paragraphs.join("\n\n")}
+                          onChange={(e) =>
+                            updateAboutContent({
+                              assist_paragraphs: e.target.value.split("\n\n"),
+                            })
+                          }
+                          className="w-full bg-white border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none"
+                        />
+                      </div>
+
+                      {/* Section 3 */}
+                      <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3">
+                        <label className="block font-bold text-navy uppercase tracking-wider">
+                          Section 3 — One-Stop Solution Under One Roof (H2)
+                        </label>
+                        <input
+                          type="text"
+                          value={aboutContent.onestop_heading}
+                          onChange={(e) => updateAboutContent({ onestop_heading: e.target.value })}
+                          className="w-full bg-white border border-gray-300 rounded-lg p-2.5 font-serif font-bold text-navy outline-none"
+                        />
+                        <textarea
+                          rows={6}
+                          value={aboutContent.onestop_paragraphs.join("\n\n")}
+                          onChange={(e) =>
+                            updateAboutContent({
+                              onestop_paragraphs: e.target.value.split("\n\n"),
+                            })
+                          }
+                          className="w-full bg-white border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none"
+                        />
+                      </div>
+
+                      {/* Section 4 */}
+                      <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3">
+                        <label className="block font-bold text-navy uppercase tracking-wider">
+                          Section 4 — Meeting Deadlines and Hidden Charges (H2)
+                        </label>
+                        <input
+                          type="text"
+                          value={aboutContent.transparency_heading}
+                          onChange={(e) => updateAboutContent({ transparency_heading: e.target.value })}
+                          className="w-full bg-white border border-gray-300 rounded-lg p-2.5 font-serif font-bold text-navy outline-none"
+                        />
+                        <textarea
+                          rows={5}
+                          value={aboutContent.transparency_paragraphs.join("\n\n")}
+                          onChange={(e) =>
+                            updateAboutContent({
+                              transparency_paragraphs: e.target.value.split("\n\n"),
+                            })
+                          }
+                          className="w-full bg-white border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none"
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Contact Page Editor */}
               {pagesSubTab === "contact" && (

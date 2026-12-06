@@ -4,6 +4,7 @@ import { BLOG_POSTS, PORTFOLIO_BOOKS, PRICING_PACKAGES, TESTIMONIALS } from "../
 import { SERVICES, ServiceItem } from "../data/servicesData";
 
 export interface CMSData {
+  content_version?: string;
   // General SEO Settings
   seo_home_title: string;
   seo_home_desc: string;
@@ -88,6 +89,19 @@ export interface CMSData {
   about_description: string;
   about_story_p1: string;
   about_story_p2: string;
+  about_page_content?: {
+    hero_eyebrow: string;
+    hero_h1: string;
+    hero_subtext: string;
+    overview_heading: string;
+    overview_paragraphs: string[];
+    assist_heading: string;
+    assist_paragraphs: string[];
+    onestop_heading: string;
+    onestop_paragraphs: string[];
+    transparency_heading: string;
+    transparency_paragraphs: string[];
+  };
 
   contact_sidebar_img: string;
   contact_sidebar_img_alt: string;
@@ -121,7 +135,10 @@ export interface CMSData {
   agent_profile?: AgentProfileSettings;
 }
 
+export const CONTENT_VERSION = "2026-12-06-verbatim-v2";
+
 export const fallbackCMSData: CMSData = {
+  content_version: CONTENT_VERSION,
   seo_home_title: "Beyond Book Publishing | Professional Ghostwriting, Editing & Book Publishing",
   seo_home_desc: "Beyond Book Publishing (BeyondBookpublishing.com) is your author-first publishing partner. Professional ghostwriting, editing, and distribution. Keep 100% royalties.",
   seo_home_h1: "Control Your Work, Share Your Voice, And Keep 100% Of Your Royalties",
@@ -129,7 +146,7 @@ export const fallbackCMSData: CMSData = {
   seo_about_desc: "Discover how Beyond Book Publishing became the most trusted author-first publishing house. 100% royalties, master ghostwriters, and over 3,400 published books.",
   seo_about_h1: "Behind Our Dedicated Craftsmen & Publishing Guild",
   seo_services_title: "Professional Book Publishing & Ghostwriting Services",
-  seo_services_desc: "Comprehensive publishing suite at Beyond Book Publishing. Ghostwriting, proofreading, copy editing, cover design, marketing, and audiobook production.",
+  seo_services_desc: "Comprehensive publishing suite at Beyond Book Publishing. Ghost writing, book editing and proofreading, cover design, book marketing, and audiobook publishing.",
   seo_services_h1: "Our Comprehensive Publishing Suite",
   seo_portfolio_title: "Curated Publishing Portfolio & Bestselling Books",
   seo_portfolio_desc: "Explore our award-winning library of ghostwritten, designed, and published books across multiple genres by Beyond Book Publishing.",
@@ -137,9 +154,9 @@ export const fallbackCMSData: CMSData = {
   seo_pricing_title: "Transparent Publishing Investment & Packages",
   seo_pricing_desc: "Compare our budget-friendly writing, editing, marketing, and elite combo packages with absolute clarity at Beyond Book Publishing.",
   seo_pricing_h1: "Transparent Publishing Investment",
-  seo_testimonials_title: "Author Reviews & Testimonials | Beyond Book Publishing",
-  seo_testimonials_desc: "Read verified testimonials and reviews from published authors. See how Beyond Book Publishing ghostwriting and distribution helped them find success.",
-  seo_testimonials_h1: "Reviews From Our Published Authors",
+  seo_testimonials_title: "Publishing FAQ & Book Portfolio | Beyond Book Publishing",
+  seo_testimonials_desc: "Answers to frequently asked publishing questions and our full portfolio of published books across every genre at Beyond Book Publishing.",
+  seo_testimonials_h1: "Frequently Asked Questions & Published Book Portfolio",
   seo_blog_title: "Author Resource Center & Publishing Roadmaps | Beyond Book Publishing",
   seo_blog_desc: "Master guides on ghostwriting, manuscript editing, book cover design, Amazon KDP, ISBNs, and book marketing by Beyond Book Publishing.",
   seo_blog_h1: "Expert Publishing Insights & Author Guides",
@@ -149,7 +166,7 @@ export const fallbackCMSData: CMSData = {
 
   site_keywords: "Beyond Book Publishing, BeyondBookpublishing.com, book publishing, ghostwriting services, self publishing, book editing, copy editing, proofreading, book cover design, book marketing, Amazon KDP, IngramSpark",
   canonical_url: "https://beyondbookpublishing.com",
-  og_image_url: "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&q=80&w=1200&h=630",
+  og_image_url: "/images/svc-ghostwriting.webp",
   google_analytics_id: "",
   gsc_verification_id: "",
   gtm_container_id: "",
@@ -165,7 +182,7 @@ export const fallbackCMSData: CMSData = {
   global_meta_defaults: {
     title_suffix: " | Beyond Book Publishing",
     default_meta_desc: "Beyond Book Publishing (BeyondBookpublishing.com) provides premier book publishing, ghostwriting, editorial, design, and marketing services. Retain 100% royalties.",
-    default_og_image: "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&q=80&w=1200&h=630",
+    default_og_image: "/images/svc-ghostwriting.webp",
     default_author: "Beyond Book Publishing",
     default_keywords: "Beyond Book Publishing, BeyondBookpublishing.com, book publishing, ghostwriting services, self publishing, book editing, copy editing, proofreading, book cover design, book marketing, Amazon KDP, IngramSpark",
   },
@@ -189,15 +206,38 @@ export const fallbackCMSData: CMSData = {
   hero_image_alt: "Beyond Book Publishing Editorial Desk",
   hero_bg_image: "/bg-hero.webp",
 
-  about_intro_img: "https://images.unsplash.com/photo-1457369804613-52c61a468e7d?auto=format&fit=crop&q=80&w=600",
-  about_intro_img_alt: "Stack of hardcover classical lit books",
-  about_headline: "About Us — Transforming Your Book Ideas Into Published Books",
-  about_description: "Beyond Book Publishing is intended to transform your book ideas into completed drafts and then into published books. We have been working in this industry for more than a decade now.",
-  about_story_p1: "Beyond Book Publishing is intended to transform your book ideas into completed drafts and then into published books. We have been working in this industry for more than a decade now. We have a team of selected professional editors, writers, marketers, and publicists for you who can refine your book sentences for clarity and flow, while our cover designers develop the artwork for you.",
-  about_story_p2: "Our publicists will help you publish your book on a variety of publishing platforms. Our service is based on the self-publishing model, and this is why you retain all the royalties and copyrights of your book.",
+  about_intro_img: "/images/svc-ghostwriting.webp",
+  about_intro_img_alt: "Beyond Book Publishing Manhattan editorial studio desk",
+  about_headline: "About us — Beyond book publishing",
+  about_description: "Beyond book publishing is intended to transform your book ideas into a completed drafts and then into published books. We have been working in this industry for more than a decade now.",
+  about_story_p1: "Beyond book publishing is intended to transform your book ideas into a completed drafts and then into published books. We have been working in this industry for more than a decade now. We have team of selected professional editors, writers, marketers and publicists for you who can refine your book sentences for clarity and flow, designers will be doing cover designers develop the artwork for you.",
+  about_story_p2: "Our publicist will help you to publish it on a variety of the platforms of publishing. Our services is based on the self publishing model and this is why you will be having all the royalties and copy rights of your book.",
+  about_page_content: {
+    hero_eyebrow: "Beyond Book Publishing",
+    hero_h1: "About us",
+    hero_subtext: "Beyond book publishing is intended to transform your book ideas into a completed drafts and then into published books. We have been working in this industry for more than a decade now.",
+    overview_heading: "Transforming Your Book Ideas Into Published Books",
+    overview_paragraphs: [
+      "Beyond book publishing is intended to transform your book ideas into a completed drafts and then into published books. We have been working in this industry for more than a decade now. We have team of selected professional editors, writers, marketers and publicists for you who can refine your book sentences for clarity and flow, designers will be doing cover designers develop the artwork for you.",
+      "Our publicist will help you to publish it on a variety of the platforms of publishing. Our services is based on the self publishing model and this is why you will be having all the royalties and  copy rights of your book. We make sure royalties are yours and we don’t keep any kind of book royalties.  Our consultants discuss all your project requirements first, because we want to discuss it in depth with you first. Once we are on  the same page and you want to sign up with us, we share and sign the contract. We make sure that the agreed service is in a documented form and we will be working according to it. The experts we got will be preparing your manuscript for print, e-readers, and audio-book applications. We got the publicists for you will be doing all the documents in submission and distribution to a variety of the publishing platforms with their set of requirements."
+    ],
+    assist_heading: "How We Assit Our Authors Publish With Confidence",
+    assist_paragraphs: [
+      "We believe in an in-house team and we do not outsource any project outside our company. Each and every member we have for you are super-friendly. Our team is a one stop-solution for your book writing, publishing, marketing, and distribution needs. We will be assisting you throughout your entire publishing journey. When you land upon the website for the very first time, our friendly consultants will be discussing on the chat support or the call and then you can share your thoughts with them. We ask you regarding your written outline/manuscript before we move on to the project contracts because a professional service of publishing must begin  curiosity regarding your characters, your argument, and the scope of the project for writing this specific book."
+    ],
+    onestop_heading: "One-Stop Solution For Your Publishing Help Under One Roof",
+    onestop_paragraphs: [
+      "Our professional team of experts for each role works in-house and under one roof. This business model makes any service dependable and eliminates the need to chase different service providers for the different technical services. We know how to execute your requests in the most accurate way while you always will be retaining the book royalties.",
+      "Due to the integrated approach, you will not to consult multiple experts at our service and the dedicated account manger will be taking care of all the services you are looking for. So it does not matter what kind of service you are looking for, because the dedicated account manager will be the person who can work in all the genres and services like publishing , marketing, promotion, distribution, author website and audio book.  This is a common observation that new authors initially attempt to hire separate providers for different things like editing and proofreading, cover design, reformatting, and book distribution. This path will bring in the significant administrative burdens, because all the vendor operate within their own systems, time duration and pricing models. You may finish managing multiple relationships and dealings instead of focusing on the most important phase i.e your writing. We solve this issue by offering you different aspects of the book industry under one roof, thereby letting you to dedicate your focus to your book manuscript."
+    ],
+    transparency_heading: "Meeting Dealines and Hidden charges",
+    transparency_paragraphs: [
+      "We don’t believe in the hidden charges for your book project. There are no concealed charges or fees that will come following the signing-up process . The best part is all the features have been mentioned before in the contract and we will be accountable of meeting everything mentioned there. The process is very transparent that protects the integrity of the project with hundred percent privacy and ownership rights. We respect our clients who choose us among hundred and thousands of other services who offer the same kind of service and we have simplified the publishing process. Following the completion, we provide the source files of your custom cover design and the manuscript in different file formats for your record. This transparency will always be protecting your project, time and investment throughout the publishing course."
+    ]
+  },
 
-  contact_sidebar_img: "https://images.unsplash.com/photo-1543002588-bfa74002ed7e?auto=format&fit=crop&q=80&w=400",
-  contact_sidebar_img_alt: "Writer notes and planner beside cup of hot coffee",
+  contact_sidebar_img: "/images/svc-author-website.webp",
+  contact_sidebar_img_alt: "Beyond Book Publishing author consultation workspace",
   logo_img_alt: "Beyond Book Publishing Premium Logo",
   og_image_alt: "Beyond Book Publishing Author-First Services Share Card",
   footer_desc: "Beyond Book Publishing (BeyondBookpublishing.com) is an author-first publishing house. Providing professional ghostwriting, editing, cover design, and global distribution. Retain 100% of your royalties and copyright.",
@@ -216,7 +256,7 @@ export const fallbackCMSData: CMSData = {
     { label: "Portfolio", href: "/portfolio" },
     { label: "Pricing", href: "/pricing" },
     { label: "Blog", href: "/blog" },
-    { label: "Testimonials", href: "/testimonials" },
+    { label: "FAQ", href: "/faq" },
     { label: "Contact", href: "/contact" },
   ],
 
@@ -247,7 +287,7 @@ export const fallbackCMSData: CMSData = {
     name: "Sarah Jenkins",
     role: "Senior Publishing Consultant",
     department: "Author Advisory Guild",
-    avatar: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=150&h=150",
+    avatar: "/author-2.webp",
     welcomeMessage: "Hello! Welcome to Beyond Book Publishing. I'm your dedicated publishing consultant. Tell me about your book idea or manuscript!",
     statusText: "Online & ready to assist",
   },
@@ -269,8 +309,239 @@ export interface CMSContextType {
 
 const CMSContext = createContext<CMSContextType | undefined>(undefined);
 
+const CMS_CACHE_KEY = "bbp_cms_cache_v7";
+
+const DELETED_SERVICE_SLUGS = new Set([
+  "book-trailer",
+  "print-on-demand",
+  "copy-editing",
+  "proofreading",
+]);
+
+const RENAMED_SERVICE_SLUGS: Record<string, string> = {
+  "social-media-marketing": "book-marketing",
+  "audiobook-production": "audiobook-publishing",
+  "biography-writing": "autobiography-publishing",
+};
+
+const LEGACY_SERVICE_IMGS = new Set([
+  "/service-ghostwriting.webp",
+  "/svc-book-writing.webp",
+  "/gal-bookwrite-2.webp",
+  "/gal-social-2.webp",
+  "/service-publishing.webp",
+  "/children-cover-1.webp",
+  "/service-editing.webp",
+  "/service-cover-design.webp",
+  "/service-audiobook.webp",
+  "/svc-author-website.webp",
+  "/service-marketing.webp",
+]);
+
+const fixWebpStatic = (url?: string): string => {
+  if (!url) return "";
+  if (url.includes("writing-desk-CeaHrFGY.png")) return url.replace(".png", ".webp");
+  if (url.includes("hero-1-BCRMWL0r.png")) return url.replace(".png", ".webp");
+  if (url.includes("hero-2-CMx4LXdS.png")) return url.replace(".png", ".webp");
+  if (url.includes("bg-hero.png")) return url.replace(".png", ".webp");
+  if (url.includes("bg-cta.png")) return url.replace(".png", ".webp");
+  return url;
+};
+
+const mergeCMSDataStatic = (remote: Partial<CMSData>, base: CMSData = fallbackCMSData): CMSData => {
+  const isVerbatimUpgrade = remote.content_version !== CONTENT_VERSION;
+
+  // 1. Clean deleted services, migrate renamed slugs, and guarantee latest verbatim editorialContent
+  let mergedServices: ServiceItem[] = base.services;
+  if (remote.services && remote.services.length > 0) {
+    const bySlug = new Map<string, ServiceItem>();
+
+    for (const rawSvc of remote.services) {
+      if (DELETED_SERVICE_SLUGS.has(rawSvc.slug)) continue;
+      const canonicalSlug = RENAMED_SERVICE_SLUGS[rawSvc.slug] || rawSvc.slug;
+      const baseSvc = base.services.find((s) => s.slug === canonicalSlug);
+
+      const resolvedImg =
+        baseSvc && (isVerbatimUpgrade || !rawSvc.img || LEGACY_SERVICE_IMGS.has(rawSvc.img) || rawSvc.img.includes("unsplash.com"))
+          ? baseSvc.img
+          : rawSvc.img;
+
+      if (baseSvc) {
+        const forceVerbatim = isVerbatimUpgrade || Boolean(baseSvc.editorialContent && !rawSvc.editorialContent);
+        const wasRenamed = canonicalSlug !== rawSvc.slug;
+        bySlug.set(canonicalSlug, {
+          ...rawSvc,
+          slug: canonicalSlug,
+          title: wasRenamed || forceVerbatim ? baseSvc.title : rawSvc.title,
+          category: baseSvc.category,
+          img: resolvedImg,
+          tagline: forceVerbatim ? baseSvc.tagline : rawSvc.tagline,
+          description: forceVerbatim ? baseSvc.description : rawSvc.description,
+          metaTitle: baseSvc.metaTitle || rawSvc.metaTitle,
+          metaDesc: baseSvc.metaDesc || rawSvc.metaDesc,
+          benefits: forceVerbatim ? baseSvc.benefits : rawSvc.benefits,
+          whyChoose: forceVerbatim ? baseSvc.whyChoose : rawSvc.whyChoose,
+          gallery: forceVerbatim || canonicalSlug === "childrens-book-writing" ? baseSvc.gallery : rawSvc.gallery,
+          relatedServices: baseSvc.relatedServices,
+          editorialContent: forceVerbatim ? baseSvc.editorialContent : (rawSvc.editorialContent || baseSvc.editorialContent),
+        });
+      } else {
+        bySlug.set(canonicalSlug, { ...rawSvc, slug: canonicalSlug, img: resolvedImg });
+      }
+    }
+
+    // Ensure all canonical base services exist (including newly added book-publishing & autobiography-publishing) in base order
+    const ordered: ServiceItem[] = [];
+    for (const baseSvc of base.services) {
+      ordered.push(bySlug.get(baseSvc.slug) || baseSvc);
+      bySlug.delete(baseSvc.slug);
+    }
+    for (const extra of bySlug.values()) {
+      ordered.push(extra);
+    }
+    mergedServices = ordered;
+  }
+
+  // 2. Upgrade slow legacy Unsplash/old blog thumbnails & stale internal service links
+  const mergedBlogs: BlogPostItem[] =
+    remote.blogs && remote.blogs.length > 0
+      ? remote.blogs.map((remoteBlog, idx) => {
+          const baseBlog = base.blogs.find((b) => b.slug === remoteBlog.slug) || base.blogs[idx];
+          const resolvedImg =
+            baseBlog && (isVerbatimUpgrade || !remoteBlog.img || remoteBlog.img.includes("images.unsplash.com") || remoteBlog.img === "/gal-social-2.webp")
+              ? baseBlog.img
+              : remoteBlog.img;
+          const fixedContent = remoteBlog.content
+            ? remoteBlog.content
+                .replace(/\/services\/biography-writing/g, "/services/autobiography-publishing")
+                .replace(/\/services\/ebook-publishing-publishing/g, "/services/ebook-publishing")
+                .replace(/\/services\/social-media-marketing/g, "/services/book-marketing")
+                .replace(/\/services\/audiobook-production/g, "/services/audiobook-publishing")
+                .replace(/\/services\/(copy-editing|proofreading)\b/g, "/services/book-editing-and-proofreading")
+                .replace(/\/services\/print-on-demand\b/g, "/services/book-publishing")
+                .replace(/\/services\/book-trailer\b/g, "/services/book-marketing")
+            : baseBlog?.content || "";
+          return { ...remoteBlog, img: resolvedImg, content: fixedContent };
+        })
+      : base.blogs;
+
+  // 3. Upgrade legacy Unsplash testimonial avatars to crisp local avatars
+  const mergedTestimonials: TestimonialItem[] =
+    remote.testimonials && remote.testimonials.length > 0
+      ? remote.testimonials.map((t, idx) => {
+          const baseT = base.testimonials[idx % base.testimonials.length];
+          const resolvedAvatar =
+            !t.avatar || t.avatar.includes("images.unsplash.com") ? baseT.avatar : t.avatar;
+          return { ...t, avatar: resolvedAvatar };
+        })
+      : base.testimonials;
+
+  // 4. Upgrade portfolioBooks if stale content_version or missing newly added covers
+  const hasLatestCovers =
+    !isVerbatimUpgrade &&
+    Array.isArray(remote.portfolioBooks) &&
+    remote.portfolioBooks.some((b) => b.img === "/books/kids-book-7.webp");
+  const mergedPortfolio: PortfolioBookItem[] =
+    remote.portfolioBooks && remote.portfolioBooks.length > 0 && hasLatestCovers
+      ? remote.portfolioBooks
+      : base.portfolioBooks;
+
+  // 5. Upgrade stale nav_links so Testimonials becomes FAQ (/faq)
+  const mergedNavLinks =
+    remote.nav_links && remote.nav_links.length > 0
+      ? remote.nav_links.map((item) =>
+          item.label.trim().toLowerCase() === "testimonials" || item.href.trim().toLowerCase() === "/testimonials"
+            ? { label: "FAQ", href: "/faq" }
+            : item
+        )
+      : base.nav_links;
+
+  // 6. Upgrade legacy stale About Us strings automatically when outdated content_version
+  const hasLegacyAbout =
+    isVerbatimUpgrade ||
+    !remote.about_page_content ||
+    (typeof remote.about_story_p1 === "string" &&
+      remote.about_story_p1.includes("born out of frustration"));
+
+  const resolvedAboutContent = isVerbatimUpgrade
+    ? base.about_page_content
+    : remote.about_page_content
+    ? { ...base.about_page_content!, ...remote.about_page_content }
+    : base.about_page_content;
+
+  const resolvedAboutImg =
+    !remote.about_intro_img || remote.about_intro_img.includes("images.unsplash.com")
+      ? base.about_intro_img
+      : fixWebpStatic(remote.about_intro_img);
+
+  const resolvedAgentProfile = remote.agent_profile
+    ? {
+        ...base.agent_profile!,
+        ...remote.agent_profile,
+        avatar:
+          !remote.agent_profile.avatar || remote.agent_profile.avatar.includes("images.unsplash.com")
+            ? base.agent_profile!.avatar
+            : remote.agent_profile.avatar,
+      }
+    : base.agent_profile;
+
+  return {
+    ...base,
+    ...remote,
+    content_version: CONTENT_VERSION,
+    nav_links: mergedNavLinks,
+    about_headline: hasLegacyAbout
+      ? base.about_headline
+      : remote.about_headline || base.about_headline,
+    about_description: hasLegacyAbout
+      ? base.about_description
+      : remote.about_description || base.about_description,
+    about_story_p1: hasLegacyAbout
+      ? base.about_story_p1
+      : remote.about_story_p1 || base.about_story_p1,
+    about_story_p2: hasLegacyAbout
+      ? base.about_story_p2
+      : remote.about_story_p2 || base.about_story_p2,
+    about_page_content: resolvedAboutContent,
+    hero_image_url: fixWebpStatic(remote.hero_image_url) || base.hero_image_url,
+    hero_bg_image: fixWebpStatic(remote.hero_bg_image) || base.hero_bg_image,
+    about_intro_img: resolvedAboutImg,
+    blogs: mergedBlogs,
+    services: mergedServices,
+    pricingPackages: remote.pricingPackages || base.pricingPackages,
+    testimonials: mergedTestimonials,
+    portfolioBooks: mergedPortfolio,
+    custom_pages: Array.isArray(remote.custom_pages) ? remote.custom_pages : (base.custom_pages || []),
+    header_show_phone: remote.header_show_phone !== undefined ? remote.header_show_phone : false,
+    hosting_settings: remote.hosting_settings ? { ...base.hosting_settings, ...remote.hosting_settings } : base.hosting_settings,
+    agent_profile: resolvedAgentProfile,
+  };
+};
+
+const readCachedCMS = (): CMSData => {
+  if (typeof window === "undefined") return fallbackCMSData;
+  try {
+    const raw = localStorage.getItem(CMS_CACHE_KEY);
+    if (raw) {
+      return mergeCMSDataStatic(JSON.parse(raw));
+    }
+  } catch {
+    // ignore corrupted cache
+  }
+  return fallbackCMSData;
+};
+
+const writeCachedCMS = (cmsData: CMSData) => {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(CMS_CACHE_KEY, JSON.stringify(cmsData));
+  } catch {
+    // ignore storage quota errors
+  }
+};
+
 export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [data, setData] = useState<CMSData>(fallbackCMSData);
+  const [data, setData] = useState<CMSData>(readCachedCMS);
   const [loading, setLoading] = useState(false);
   const [dbConnected, setDbConnected] = useState(false);
   const [syncStatus, setSyncStatus] = useState<"synced" | "saving" | "offline" | "connecting">("connecting");
@@ -292,51 +563,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return null;
   };
 
-  const fixWebp = (url?: string): string => {
-    if (!url) return "";
-    if (url.includes("writing-desk-CeaHrFGY.png")) return url.replace(".png", ".webp");
-    if (url.includes("hero-1-BCRMWL0r.png")) return url.replace(".png", ".webp");
-    if (url.includes("hero-2-CMx4LXdS.png")) return url.replace(".png", ".webp");
-    if (url.includes("bg-hero.png")) return url.replace(".png", ".webp");
-    if (url.includes("bg-cta.png")) return url.replace(".png", ".webp");
-    return url;
-  };
-
-  const mergeCMSData = (remote: Partial<CMSData>, base: CMSData = fallbackCMSData): CMSData => {
-    const mergedServices: ServiceItem[] =
-      remote.services && remote.services.length > 0
-        ? remote.services.map((remoteSvc) => {
-            const baseSvc = base.services.find((s) => s.slug === remoteSvc.slug);
-            if (baseSvc?.editorialContent && !remoteSvc.editorialContent) {
-              return {
-                ...remoteSvc,
-                title: baseSvc.title,
-                tagline: baseSvc.tagline,
-                description: baseSvc.description,
-                editorialContent: baseSvc.editorialContent,
-              };
-            }
-            return remoteSvc;
-          })
-        : base.services;
-
-    return {
-      ...base,
-      ...remote,
-      hero_image_url: fixWebp(remote.hero_image_url) || base.hero_image_url,
-      hero_bg_image: fixWebp(remote.hero_bg_image) || base.hero_bg_image,
-      about_intro_img: fixWebp(remote.about_intro_img) || base.about_intro_img,
-      blogs: remote.blogs && remote.blogs.length > 0 ? remote.blogs : base.blogs,
-      services: mergedServices,
-      pricingPackages: remote.pricingPackages || base.pricingPackages,
-      testimonials: remote.testimonials || base.testimonials,
-      portfolioBooks: remote.portfolioBooks || base.portfolioBooks,
-      custom_pages: Array.isArray(remote.custom_pages) ? remote.custom_pages : (base.custom_pages || []),
-      header_show_phone: remote.header_show_phone !== undefined ? remote.header_show_phone : true,
-      hosting_settings: remote.hosting_settings ? { ...base.hosting_settings, ...remote.hosting_settings } : base.hosting_settings,
-      agent_profile: remote.agent_profile ? { ...base.agent_profile, ...remote.agent_profile } : base.agent_profile,
-    };
-  };
+  const mergeCMSData = mergeCMSDataStatic;
 
   const refresh = async () => {
     try {
@@ -346,20 +573,26 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const snap = await getDoc(cmsDocRef);
       if (snap.exists()) {
         const firestoreData = snap.data() as Partial<CMSData>;
-        setData(mergeCMSData(firestoreData));
+        const merged = mergeCMSData(firestoreData);
+        setData(merged);
+        writeCachedCMS(merged);
         setDbConnected(true);
         setSyncStatus("synced");
       } else {
         const serverJson = await refreshFromAPI();
         if (serverJson) {
-          setData(mergeCMSData(serverJson));
+          const merged = mergeCMSData(serverJson);
+          setData(merged);
+          writeCachedCMS(merged);
         }
       }
     } catch (err) {
       console.warn("Could not load from Firestore, falling back to server:", err);
       const serverJson = await refreshFromAPI();
       if (serverJson) {
-        setData(mergeCMSData(serverJson));
+        const merged = mergeCMSData(serverJson);
+        setData(merged);
+        writeCachedCMS(merged);
       }
     } finally {
       setLoading(false);
@@ -369,16 +602,23 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const saveData = async (newData: CMSData): Promise<boolean> => {
     setSyncStatus("saving");
     let firestoreSuccess = false;
+    let apiSuccess = false;
+
+    // Strip all `undefined` keys recursively — Firestore rejects undefined field values!
+    const sanitizedPayload = JSON.parse(
+      JSON.stringify({
+        ...newData,
+        content_version: CONTENT_VERSION,
+        updatedAt: new Date().toISOString(),
+      })
+    );
 
     // 1. Permanently Save to Firebase Firestore
     try {
       const { db } = await import("../lib/firebase");
       const { doc, setDoc } = await import("firebase/firestore");
       const cmsDocRef = doc(db, "cms", "website_content");
-      await setDoc(cmsDocRef, {
-        ...newData,
-        updatedAt: new Date().toISOString(),
-      });
+      await setDoc(cmsDocRef, sanitizedPayload);
       firestoreSuccess = true;
       setDbConnected(true);
       setSyncStatus("synced");
@@ -389,17 +629,23 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // 2. Synchronize with Server API to maintain server-side SEO files (sitemap, robots)
     try {
-      await fetch("/api/admin/content", {
+      const res = await fetch("/api/admin/content", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newData),
+        body: JSON.stringify(sanitizedPayload),
       });
+      if (res.ok) apiSuccess = true;
     } catch (err) {
       console.warn("Server backup sync warning:", err);
     }
 
-    setData(newData);
-    return firestoreSuccess || true;
+    if (firestoreSuccess || apiSuccess) {
+      const merged = mergeCMSData(sanitizedPayload);
+      setData(merged);
+      writeCachedCMS(merged);
+      return true;
+    }
+    return false;
   };
 
   const updateBlog = async (updatedBlog: BlogPostItem): Promise<boolean> => {
@@ -436,6 +682,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           sessionStorage.removeItem("bbp_chat_session_id");
           sessionStorage.removeItem("chat-seen");
           localStorage.removeItem("bbp_cached_cms");
+          localStorage.removeItem(CMS_CACHE_KEY);
         } catch (e) {}
       }
 
@@ -461,10 +708,11 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Real-time Firestore sync listener (connects immediately for instant cross-tab live reflection)
+  // Real-time Firestore sync listener (immediate on /admin; deferred to idle on public pages for fast mobile LCP)
   useEffect(() => {
     let unsub: (() => void) | undefined;
     let isCancelled = false;
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
     const initFirestoreSync = async () => {
       try {
@@ -479,11 +727,12 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             if (isCancelled) return;
             if (snapshot.exists()) {
               const firestoreData = snapshot.data() as Partial<CMSData>;
-              setData(mergeCMSData(firestoreData));
+              const merged = mergeCMSData(firestoreData);
+              setData(merged);
+              writeCachedCMS(merged);
               setDbConnected(true);
               setSyncStatus("synced");
             } else {
-              // Document does not exist in Firestore yet: seed it from server API / fallback
               refreshFromAPI().then((localContent) => {
                 if (isCancelled) return;
                 const initialContent = localContent || fallbackCMSData;
@@ -492,7 +741,9 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                   updatedAt: new Date().toISOString(),
                 })
                   .then(() => {
-                    setData(mergeCMSData(initialContent));
+                    const merged = mergeCMSData(initialContent);
+                    setData(merged);
+                    writeCachedCMS(merged);
                     setDbConnected(true);
                     setSyncStatus("synced");
                   })
@@ -506,7 +757,9 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             setSyncStatus("offline");
             refreshFromAPI().then((json) => {
               if (json && !isCancelled) {
-                setData(mergeCMSData(json));
+                const merged = mergeCMSData(json);
+                setData(merged);
+                writeCachedCMS(merged);
               }
             });
           }
@@ -516,11 +769,19 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     };
 
-    // Connect immediately on ALL pages so admin updates reflect in real-time across the site
-    initFirestoreSync();
+    const isAdminRoute = typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
+    if (isAdminRoute) {
+      initFirestoreSync();
+    } else {
+      // Let critical above-the-fold UI paint first, then connect real-time Firestore listener
+      idleTimer = setTimeout(() => {
+        if (!isCancelled) initFirestoreSync();
+      }, 650);
+    }
 
     return () => {
       isCancelled = true;
+      if (idleTimer) clearTimeout(idleTimer);
       if (unsub) unsub();
     };
   }, []);
