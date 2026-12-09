@@ -2,15 +2,30 @@ import React, { useState } from "react";
 import { Link } from "wouter";
 import { useCMS } from "./CMSContext";
 import { Facebook, Twitter, Instagram, Linkedin, ArrowRight, CheckCircle2, BookOpen } from "lucide-react";
+import { submitLead } from "../lib/leads";
 
 export const Footer: React.FC = () => {
   const { data: cms } = useCMS();
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email || !email.includes("@")) return;
+    if (!email || !email.includes("@") || submitting) return;
+    setSubmitting(true);
+    try {
+      await submitLead({
+        name: "Newsletter Subscriber",
+        email: email.trim(),
+        service: "Author Newsletter Signup",
+        message: "Subscribed to author newsletter updates from website footer.",
+        source: "footer-newsletter",
+      });
+    } catch (err) {
+      console.error("Newsletter lead submission warning:", err);
+    }
+    setSubmitting(false);
     setSubscribed(true);
     setEmail("");
   };
@@ -166,9 +181,10 @@ export const Footer: React.FC = () => {
                 />
                 <button
                   type="submit"
-                  className="w-full bg-gold hover:bg-yellow-400 text-navy font-bold h-12 rounded-md flex items-center justify-center gap-2 cursor-pointer transition-transform duration-200"
+                  disabled={submitting}
+                  className="w-full bg-gold hover:bg-yellow-400 text-navy font-bold h-12 rounded-md flex items-center justify-center gap-2 cursor-pointer transition-transform duration-200 disabled:opacity-60"
                 >
-                  Subscribe
+                  {submitting ? "Subscribing..." : "Subscribe"}
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>

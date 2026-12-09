@@ -9,6 +9,7 @@ export const FloatingCTA: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
+    email: "",
     phone: "",
     message: "",
   });
@@ -27,7 +28,7 @@ export const FloatingCTA: React.FC = () => {
     try {
       await submitLead({
         name: formData.name,
-        email: "",
+        email: formData.email,
         phone: formData.phone,
         message: formData.message,
         source: "floating-cta",
@@ -95,6 +96,16 @@ export const FloatingCTA: React.FC = () => {
                     value={formData.name}
                     onChange={(e) =>
                       setFormData({ ...formData, name: e.target.value })
+                    }
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm placeholder-gray-400 focus:outline-none focus:border-gold focus:ring-2 focus:ring-gold/20 transition"
+                  />
+                  <input
+                    required
+                    type="email"
+                    placeholder="Email address"
+                    value={formData.email}
+                    onChange={(e) =>
+                      setFormData({ ...formData, email: e.target.value })
                     }
                     className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm placeholder-gray-400 focus:outline-none focus:border-gold focus:ring-2 focus:ring-gold/20 transition"
                   />

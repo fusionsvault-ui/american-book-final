@@ -7401,7 +7401,7 @@ export const AdminDashboard: React.FC = () => {
                 <div>
                   <h1 className="text-2xl font-serif font-black text-navy">Customer Inquiries &amp; Leads</h1>
                   <p className="text-gray-500 text-xs mt-1">
-                    Incoming author requests from contact forms and quote estimation tools.
+                    Incoming author signups from every form — saved here and forwarded to <span className="font-bold text-navy">inquiry@beyondbookpublishing.com</span>.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

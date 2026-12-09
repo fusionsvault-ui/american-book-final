@@ -4,6 +4,7 @@ import path from "path";
 import dotenv from "dotenv";
 import compression from "compression";
 import mongoose from "mongoose";
+import nodemailer from "nodemailer";
 import { initializeApp as initFirebaseApp } from "firebase/app";
 import {
   getFirestore as getFirebaseFirestore,
@@ -991,6 +992,174 @@ app.post("/api/chat/heartbeat", (req, res) => {
   });
 });
 
+const DEFAULT_INQUIRY_EMAIL = "inquiry@beyondbookpublishing.com";
+
+const escapeHtml = (value: unknown): string =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+async function sendInquiryNotificationEmail(
+  lead: {
+    id: string;
+    name: string;
+    email: string;
+    phone: string;
+    service: string;
+    message: string;
+    source: string;
+    timestamp: string;
+  },
+  requestOrigin?: string
+): Promise<{ sent: boolean; channel: string; error?: string }> {
+  const recipient = process.env.INQUIRY_EMAIL || DEFAULT_INQUIRY_EMAIL;
+  const subject = `New Website Signup (${lead.service || lead.source}) - ${lead.name}`;
+  const plainText = [
+    "New Lead / Signup Received - Beyond Book Publishing",
+    "--------------------------------------------------",
+    `Name: ${lead.name}`,
+    `Email: ${lead.email || "Not provided"}`,
+    `Phone: ${lead.phone || "Not provided"}`,
+    `Service / Field: ${lead.service || "General Inquiry"}`,
+    `Form Source: ${lead.source || "website"}`,
+    `Message / Details: ${lead.message || "N/A"}`,
+    `Lead ID: ${lead.id}`,
+    `Submitted At: ${lead.timestamp}`,
+  ].join("\n");
+
+  const htmlBody = `
+    <div style="font-family: Arial, sans-serif; max-width: 620px; margin: 0 auto; border: 1px solid #e5e7eb; border-radius: 10px; overflow: hidden;">
+      <div style="background: #07082a; color: #f5c518; padding: 18px 24px;">
+        <h2 style="margin: 0; font-size: 18px;">New Website Signup / Inquiry</h2>
+        <p style="margin: 4px 0 0; color: #e5e7eb; font-size: 12px;">Beyond Book Publishing &bull; Delivered to ${escapeHtml(recipient)}</p>
+      </div>
+      <div style="padding: 20px 24px; background: #ffffff;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+          <tr><td style="padding: 8px 0; color: #6b7280; width: 150px;"><strong>Full Name:</strong></td><td style="padding: 8px 0; color: #111827;">${escapeHtml(lead.name)}</td></tr>
+          <tr><td style="padding: 8px 0; color: #6b7280;"><strong>Email Address:</strong></td><td style="padding: 8px 0; color: #111827;">${escapeHtml(lead.email || "Not provided")}</td></tr>
+          <tr><td style="padding: 8px 0; color: #6b7280;"><strong>Phone Number:</strong></td><td style="padding: 8px 0; color: #111827;">${escapeHtml(lead.phone || "Not provided")}</td></tr>
+          <tr><td style="padding: 8px 0; color: #6b7280;"><strong>Service / Field:</strong></td><td style="padding: 8px 0; color: #111827;">${escapeHtml(lead.service || "General Inquiry")}</td></tr>
+          <tr><td style="padding: 8px 0; color: #6b7280;"><strong>Form Source:</strong></td><td style="padding: 8px 0; color: #111827;">${escapeHtml(lead.source || "website")}</td></tr>
+          <tr><td style="padding: 8px 0; color: #6b7280; vertical-align: top;"><strong>Message / Details:</strong></td><td style="padding: 8px 0; color: #111827; white-space: pre-wrap;">${escapeHtml(lead.message || "N/A")}</td></tr>
+          <tr><td style="padding: 8px 0; color: #6b7280;"><strong>Timestamp:</strong></td><td style="padding: 8px 0; color: #6b7280; font-size: 12px;">${escapeHtml(lead.timestamp)} (ID: ${escapeHtml(lead.id)})</td></tr>
+        </table>
+      </div>
+    </div>
+  `;
+
+  // 1. Primary: SMTP via Nodemailer (defaults to Mailbux my.mailbux.com when SMTP_PASS / MAILBUX_PASS is provided)
+  const smtpPass = process.env.SMTP_PASS || process.env.EMAIL_PASS || process.env.MAILBUX_PASS;
+  const smtpUser = process.env.SMTP_USER || process.env.EMAIL_USER || recipient;
+  const smtpHost = process.env.SMTP_HOST || process.env.EMAIL_HOST || "my.mailbux.com";
+  if (smtpPass && (smtpHost || process.env.SMTP_SERVICE)) {
+    const primaryPort = Number(process.env.SMTP_PORT || 465);
+    const portCandidates = process.env.SMTP_SERVICE
+      ? [primaryPort]
+      : Array.from(new Set([primaryPort, 465, 587]));
+
+    for (const port of portCandidates) {
+      try {
+        const transporter = nodemailer.createTransport(
+          process.env.SMTP_SERVICE
+            ? {
+                service: process.env.SMTP_SERVICE,
+                auth: { user: smtpUser, pass: smtpPass },
+              }
+            : {
+                host: smtpHost,
+                port,
+                secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === "true" : port === 465,
+                auth: { user: smtpUser, pass: smtpPass },
+                connectionTimeout: 8000,
+                greetingTimeout: 8000,
+              }
+        );
+
+        await transporter.sendMail({
+          from: process.env.SMTP_FROM || `"Beyond Book Publishing" <${smtpUser}>`,
+          to: recipient,
+          replyTo: lead.email || undefined,
+          subject,
+          text: plainText,
+          html: htmlBody,
+        });
+        console.log(`[EMAIL SYNC] Delivered lead ${lead.id} via SMTP (${smtpHost}:${port}) to ${recipient}`);
+        return { sent: true, channel: "smtp" };
+      } catch (smtpErr: any) {
+        console.error(`[EMAIL SYNC] SMTP (${smtpHost}:${port}) delivery error:`, smtpErr?.message || smtpErr);
+      }
+    }
+  }
+
+  // 2. Secondary: Resend API if RESEND_API_KEY is configured
+  if (process.env.RESEND_API_KEY) {
+    try {
+      const resendRes = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: process.env.RESEND_FROM || "Beyond Book Publishing <onboarding@resend.dev>",
+          to: [recipient],
+          reply_to: lead.email || undefined,
+          subject,
+          text: plainText,
+          html: htmlBody,
+        }),
+      });
+      if (resendRes.ok) {
+        console.log(`[EMAIL SYNC] Delivered lead ${lead.id} via Resend to ${recipient}`);
+        return { sent: true, channel: "resend" };
+      }
+      const errText = await resendRes.text();
+      console.error("[EMAIL SYNC] Resend API error:", errText);
+    } catch (resendErr: any) {
+      console.error("[EMAIL SYNC] Resend fetch error:", resendErr?.message || resendErr);
+    }
+  }
+
+  // 3. Zero-config HTTP Relay via FormSubmit (clean payload avoids FormSubmit 500 errors)
+  try {
+    const relayOrigin = requestOrigin || process.env.APP_URL || "https://beyondbookpublishing.com";
+    const fsRes = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(recipient)}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        Origin: relayOrigin,
+        Referer: `${relayOrigin.replace(/\/$/, "")}/`,
+      },
+      signal: AbortSignal.timeout(10000),
+      body: JSON.stringify({
+        _subject: subject,
+        _captcha: "false",
+        name: lead.name,
+        email: lead.email || recipient,
+        phone: lead.phone || "Not provided",
+        service: lead.service || "General Inquiry",
+        source: lead.source || "website",
+        message: `${lead.message || "N/A"}\n\nLead ID: ${lead.id} | Submitted: ${lead.timestamp}`,
+      }),
+    });
+    const fsJson: any = await fsRes.json().catch(() => ({}));
+    if (fsRes.ok && (fsJson?.success === "true" || fsJson?.success === true)) {
+      console.log(`[EMAIL SYNC] Forwarded lead ${lead.id} via FormSubmit relay to ${recipient}`);
+      return { sent: true, channel: "formsubmit-server" };
+    }
+    const relayMsg = fsJson?.message || `HTTP ${fsRes.status}`;
+    console.warn(`[EMAIL SYNC] FormSubmit relay response for ${recipient}:`, relayMsg);
+    return { sent: false, channel: "formsubmit-pending", error: relayMsg };
+  } catch (fsErr: any) {
+    console.warn("[EMAIL SYNC] Server FormSubmit relay fallback warning:", fsErr?.message || fsErr);
+    return { sent: false, channel: "none", error: fsErr?.message || "Relay failed" };
+  }
+}
+
 // API leads submission ingestion route
 app.post("/api/leads", async (req, res) => {
   const { name, email, phone, message, source, service } = req.body;
@@ -1008,6 +1177,7 @@ app.post("/api/leads", async (req, res) => {
     service: service || req.body.service || "General Inquiry",
     message: message || "",
     source: source || "unknown",
+    forwardedTo: process.env.INQUIRY_EMAIL || DEFAULT_INQUIRY_EMAIL,
     timestamp: now,
     createdAt: now,
     status: "new",
@@ -1023,17 +1193,27 @@ app.post("/api/leads", async (req, res) => {
     }
   }
 
+  // 2. Email notification to inquiry@beyondbookpublishing.com
+  const reqOrigin = typeof req.headers.origin === "string" ? req.headers.origin : undefined;
+  const emailResult = await sendInquiryNotificationEmail(leadData, reqOrigin);
+
   if (mongoConnected) {
     try {
       const newLeadDoc = new LeadModel(leadData);
       await newLeadDoc.save();
-      return res.status(201).json({ success: true, leadId });
+      return res.status(201).json({
+        success: true,
+        leadId,
+        emailSent: emailResult.sent,
+        emailChannel: emailResult.channel,
+        emailError: emailResult.error,
+      });
     } catch (err) {
       console.error("[CMS DB] Mongo error uploading lead:", err);
     }
   }
 
-  // Fallback
+  // Fallback local JSON persistence
   leads.push(leadData);
   try {
     fs.writeFileSync(LEADS_FILE, JSON.stringify(leads, null, 2), "utf-8");
@@ -1041,7 +1221,13 @@ app.post("/api/leads", async (req, res) => {
     console.error("[CMS DB] Could not write new lead to disk:", e);
   }
   console.log(`[LEAD RECEIVED]:`, JSON.stringify(leadData, null, 2));
-  return res.status(201).json({ success: true, leadId });
+  return res.status(201).json({
+    success: true,
+    leadId,
+    emailSent: emailResult.sent,
+    emailChannel: emailResult.channel,
+    emailError: emailResult.error,
+  });
 });
 
 // Chat session messages logging route

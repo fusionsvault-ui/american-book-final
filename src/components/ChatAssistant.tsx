@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { X, Send, Shield, Sparkles, Minus, CheckCheck } from "lucide-react";
 import { useCMS } from "./CMSContext";
 import { detectVisitorGeo, VisitorGeo } from "../lib/geo";
+import { submitLead } from "../lib/leads";
 
 interface ChatMessage {
   id: string;
@@ -388,6 +389,17 @@ export const ChatAssistant: React.FC = () => {
           city: geo.city,
           ip: geo.ip,
         }),
+      });
+    } catch (e) {}
+
+    try {
+      const latestUserMessage = [...messages].reverse().find((m) => m.from === "user")?.text || "";
+      await submitLead({
+        name: displayName,
+        email: visitorEmail.trim(),
+        service: "Live Chat Signup",
+        message: latestUserMessage || "Visitor submitted contact information inside Live Chat.",
+        source: "live-chat-contact",
       });
     } catch (e) {}
 
