@@ -315,12 +315,24 @@ try {
 
 const hashPassword = (password: string): string => {
   const salt = crypto.randomBytes(16).toString("hex");
-  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
-  return `${salt}:${derived}`;
+  const iterations = 100000;
+  const derived = crypto.pbkdf2Sync(password, salt, iterations, 32, "sha256").toString("hex");
+  return `pbkdf2$${iterations}$${salt}$${derived}`;
 };
 
 const verifyPasswordHash = (password: string, storedHash: string): boolean => {
   try {
+    if (storedHash.startsWith("pbkdf2$")) {
+      const parts = storedHash.split("$");
+      if (parts.length !== 4) return false;
+      const iterations = Number(parts[1]);
+      const salt = parts[2];
+      const keyHex = parts[3];
+      if (!iterations || !salt || !keyHex) return false;
+      const keyBuf = Buffer.from(keyHex, "hex");
+      const derivedBuf = crypto.pbkdf2Sync(password, salt, iterations, keyBuf.length, "sha256");
+      return crypto.timingSafeEqual(keyBuf, derivedBuf);
+    }
     const [salt, keyHex] = storedHash.split(":");
     if (!salt || !keyHex) return false;
     const keyBuf = Buffer.from(keyHex, "hex");
