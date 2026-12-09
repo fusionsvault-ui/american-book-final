@@ -123,11 +123,10 @@ export const Footer: React.FC = () => {
             <ul className="space-y-3">
               {[
                 { label: "About Us", href: "/about" },
-                { label: "Portfolio & Bestsellers", href: "/portfolio" },
-                { label: "FAQ & Portfolio", href: "/faq" },
+                { label: "Portfolio", href: "/portfolio" },
+                { label: "FAQ", href: "/faq" },
                 { label: "Pricing & Packages", href: "/pricing" },
-                { label: "Publishing Advice Blog", href: "/blog" },
-                { label: "Contact & Consultation", href: "/contact" },
+                { label: "Contact Us & Consultation", href: "/contact" },
               ].map((item) => (
                 <li key={item.label}>
                   <Link

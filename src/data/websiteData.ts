@@ -238,33 +238,19 @@ export const FAQ_ITEMS: FAQItem[] = [
 ];
 
 export const PRICING_PACKAGES: Record<string, PricingPackageItem[]> = {
-  Writing: [
-    { name: "Starter", price: "$999", period: "one-time", features: ["Up to 5,000 words", "1 professional ghostwriter", "2 revision rounds", "Proofreading included", "Manuscript in Word format", "100% copyright ownership"], cta: "Get Started" },
-    { name: "Professional", price: "$2,499", period: "one-time", badge: "Most Popular", features: ["Up to 20,000 words", "Dedicated senior ghostwriter", "Unlimited revisions", "Proofreading + line editing", "Chapter-by-chapter delivery", "Bi-weekly consultation calls", "100% royalty rights"], cta: "Get Started" },
-    { name: "Premium", price: "$5,999", period: "one-time", features: ["Full-length book (up to 80,000 words)", "Elite bestselling ghostwriter", "Unlimited revisions", "Complete developmental package", "Dedicated project manager", "Publishing strategy included", "Author rights preserved"], cta: "Get Started" }
-  ],
-  Editing: [
-    { name: "Proofreading", price: "$299", period: "one-time", features: ["Grammar & spelling corrections", "Punctuation & typo fixes", "Consistency & syntax check", "3-5 business day turnaround", "Track Changes delivery"], cta: "Get Started" },
-    { name: "Copy Editing", price: "$599", period: "one-time", badge: "Most Popular", features: ["Everything in Proofreading", "Sentence clarity & tone polish", "Chicago Manual style compliance", "Author feedback reconciliation", "7-day turnaround"], cta: "Get Started" },
-    { name: "Developmental", price: "$1,299", period: "one-time", features: ["Comprehensive structural analysis", "Plot, pacing & tension evaluation", "Character arc development", "Multi-page editorial diagnostic memo", "60-min strategy consultation call", "Follow-up revision check"], cta: "Get Started" }
-  ],
   Publishing: [
     { name: "Basic", price: "$499", period: "one-time", features: ["Amazon KDP setup & formatting", "eBook formatting (Mobi & ePub)", "Custom ISBN registration", "Keyword & category research", "Author Central verification"], cta: "Get Started" },
     { name: "Standard", price: "$999", period: "one-time", badge: "Most Popular", features: ["Everything in Basic", "Paperback & Hardcover print setup", "IngramSpark global distribution", "Barnes & Noble catalogue listing", "A+ Enhanced Brand Content", "Barcode & copyright registration"], cta: "Get Started" },
     { name: "Complete", price: "$1,999", period: "one-time", features: ["Everything in Standard", "Distribution to 40,000+ bookstores & libraries", "Audiobook publishing on ACX", "Custom author website setup", "National press release distribution", "Dedicated publishing concierge"], cta: "Get Started" }
   ],
-  Marketing: [
-    { name: "Launch", price: "$799", period: "one-time", features: ["Social media media launch kit", "5 custom promotional book banners", "Amazon listing copy optimization", "Email announcement sequence", "Step-by-step launch roadmap"], cta: "Get Started" },
-    { name: "Growth", price: "$1,799", period: "monthly", badge: "Most Popular", features: ["Everything in Launch", "30-day managed social campaign", "Amazon AMS advertising setup & management", "Goodreads author page optimization", "2 custom author articles monthly", "Monthly analytics & ROI reports"], cta: "Get Started" },
-    { name: "Authority", price: "$3,499", period: "monthly", features: ["Everything in Growth", "Comprehensive public relations blitz", "Podcast booking outreach (10+ shows)", "Influencer reviewer distribution", "Cinematic book trailer production", "Dedicated senior marketing manager"], cta: "Get Started" }
-  ],
-  Combo: [
-    { name: "Elite Author", price: "$4,999", period: "one-time", badge: "Greatest Value", features: ["Up to 40,000 words ghostwritten", "Full editorial suite (developmental + copy editing)", "Amazon Print & eBook publishing setup", "Custom premium cover design (print & digital)", "30-day growth marketing campaign", "100% royalty ownership guarantee"], cta: "Get Started" },
-    { name: "Bestseller Combo", price: "$8,999", period: "one-time", badge: "Elite Choice", features: ["Full-length book (up to 80,000 words) ghostwritten", "Deluxe interior formatting & foil cover layout", "Global 40,000+ retailer distribution network", "Studio audiobook narration & release", "90-day comprehensive authority PR campaign", "Lifetime VIP priority publishing advisory"], cta: "Get Started" }
+  Writing: [
+    { name: "Starter", price: "$999", period: "one-time", features: ["Up to 5,000 words", "1 professional ghostwriter", "2 revision rounds", "Proofreading included", "Manuscript in Word format", "100% copyright ownership"], cta: "Get Started" },
+    { name: "Professional", price: "$2,499", period: "one-time", badge: "Most Popular", features: ["Up to 20,000 words", "Dedicated senior ghostwriter", "Unlimited revisions", "Proofreading + line editing", "Chapter-by-chapter delivery", "Bi-weekly consultation calls", "100% royalty rights"], cta: "Get Started" },
+    { name: "Premium", price: "$5,999", period: "one-time", features: ["Full-length book (up to 80,000 words)", "Elite bestselling ghostwriter", "Unlimited revisions", "Complete developmental package", "Dedicated project manager", "Publishing strategy included", "Author rights preserved"], cta: "Get Started" }
   ]
 };
 
-export const PRICING_CATEGORIES: string[] = ["Writing", "Editing", "Publishing", "Marketing", "Combo"];
+export const PRICING_CATEGORIES: string[] = ["Publishing", "Writing"];
 
 // 10 UNIQUE, ORIGINAL, COMPREHENSIVE BLOG POSTS (NO PREVIOUS DUPLICATES, NO COPYRIGHT ISSUES)
 export const BLOG_POSTS: BlogPostItem[] = [
@@ -691,17 +677,12 @@ export const NAV_LINKS = [
     dropdown: [
       {
         items: [
-          { label: "All Pricing Plans", href: "/pricing" },
-          { label: "Writing Packages", href: "/pricing/writing" },
-          { label: "Editing Packages", href: "/pricing/editing" },
           { label: "Publishing Packages", href: "/pricing/publishing" },
-          { label: "Marketing Packages", href: "/pricing/marketing" },
-          { label: "Combo Packages", href: "/pricing/combo" }
+          { label: "Writing Packages", href: "/pricing/writing" }
         ]
       }
     ]
   },
-  { label: "Blog", href: "/blog" },
   { label: "FAQ", href: "/faq" },
   { label: "Contact", href: "/contact" }
 ];

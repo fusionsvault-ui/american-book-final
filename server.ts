@@ -194,7 +194,7 @@ const fallbackCMSData = {
   seo_services_title: "Professional Book Publishing & Ghostwriting Services",
   seo_services_desc: "Comprehensive publishing suite at Beyond Book Publishing. Ghostwriting, proofreading, copy editing, cover design, marketing, and audiobook production.",
   seo_services_h1: "Our Comprehensive Publishing Suite",
-  seo_portfolio_title: "Curated Publishing Portfolio & Bestselling Books",
+  seo_portfolio_title: "Curated Publishing Portfolio",
   seo_portfolio_desc: "Explore our award-winning library of ghostwritten, designed, and published books across multiple genres by Beyond Book Publishing.",
   seo_portfolio_h1: "Curated Publishing Portfolio",
   seo_pricing_title: "Transparent Publishing Investment & Packages",

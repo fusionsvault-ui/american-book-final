@@ -38,16 +38,17 @@ export const Layout: React.FC<LayoutProps> = ({
 
   // Dynamic favicon update
   useEffect(() => {
-    if (cms?.favicon_url) {
-      let iconLink = document.querySelector('link[rel="icon"]') as HTMLLinkElement | null;
-      if (iconLink) {
-        iconLink.href = cms.favicon_url;
-      } else {
-        iconLink = document.createElement("link");
-        iconLink.rel = "icon";
-        iconLink.href = cms.favicon_url;
-        document.head.appendChild(iconLink);
-      }
+    const href = cms?.favicon_url || "/favicon.svg";
+    let iconLink = document.querySelector('link[rel="icon"]') as HTMLLinkElement | null;
+    if (iconLink) {
+      iconLink.href = href;
+      iconLink.type = href.endsWith(".svg") ? "image/svg+xml" : "image/png";
+    } else {
+      iconLink = document.createElement("link");
+      iconLink.rel = "icon";
+      iconLink.type = href.endsWith(".svg") ? "image/svg+xml" : "image/png";
+      iconLink.href = href;
+      document.head.appendChild(iconLink);
     }
   }, [cms?.favicon_url]);
 

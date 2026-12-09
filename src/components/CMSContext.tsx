@@ -135,7 +135,7 @@ export interface CMSData {
   agent_profile?: AgentProfileSettings;
 }
 
-export const CONTENT_VERSION = "2026-12-06-verbatim-v2";
+export const CONTENT_VERSION = "2026-12-09-nav-pricing-v4";
 
 export const fallbackCMSData: CMSData = {
   content_version: CONTENT_VERSION,
@@ -148,7 +148,7 @@ export const fallbackCMSData: CMSData = {
   seo_services_title: "Professional Book Publishing & Ghostwriting Services",
   seo_services_desc: "Comprehensive publishing suite at Beyond Book Publishing. Ghost writing, book editing and proofreading, cover design, book marketing, and audiobook publishing.",
   seo_services_h1: "Our Comprehensive Publishing Suite",
-  seo_portfolio_title: "Curated Publishing Portfolio & Bestselling Books",
+  seo_portfolio_title: "Curated Publishing Portfolio | Beyond Book Publishing",
   seo_portfolio_desc: "Explore our award-winning library of ghostwritten, designed, and published books across multiple genres by Beyond Book Publishing.",
   seo_portfolio_h1: "Curated Publishing Portfolio",
   seo_pricing_title: "Transparent Publishing Investment & Packages",
@@ -242,7 +242,7 @@ export const fallbackCMSData: CMSData = {
   og_image_alt: "Beyond Book Publishing Author-First Services Share Card",
   footer_desc: "Beyond Book Publishing (BeyondBookpublishing.com) is an author-first publishing house. Providing professional ghostwriting, editing, cover design, and global distribution. Retain 100% of your royalties and copyright.",
 
-  favicon_url: "/favicon.ico",
+  favicon_url: "/favicon.svg",
   logo_image_url: "",
   logo_text: "Beyond Book",
   logo_subtext: "Publishing",
@@ -255,7 +255,6 @@ export const fallbackCMSData: CMSData = {
     { label: "Services", href: "/services" },
     { label: "Portfolio", href: "/portfolio" },
     { label: "Pricing", href: "/pricing" },
-    { label: "Blog", href: "/blog" },
     { label: "FAQ", href: "/faq" },
     { label: "Contact", href: "/contact" },
   ],
@@ -309,7 +308,7 @@ export interface CMSContextType {
 
 const CMSContext = createContext<CMSContextType | undefined>(undefined);
 
-const CMS_CACHE_KEY = "bbp_cms_cache_v7";
+const CMS_CACHE_KEY = "bbp_cms_cache_v9";
 
 const DELETED_SERVICE_SLUGS = new Set([
   "book-trailer",
@@ -446,15 +445,28 @@ const mergeCMSDataStatic = (remote: Partial<CMSData>, base: CMSData = fallbackCM
       ? remote.portfolioBooks
       : base.portfolioBooks;
 
-  // 5. Upgrade stale nav_links so Testimonials becomes FAQ (/faq)
+  // 5. Upgrade stale nav_links so Testimonials becomes FAQ (/faq) and Blog is removed
   const mergedNavLinks =
     remote.nav_links && remote.nav_links.length > 0
-      ? remote.nav_links.map((item) =>
-          item.label.trim().toLowerCase() === "testimonials" || item.href.trim().toLowerCase() === "/testimonials"
-            ? { label: "FAQ", href: "/faq" }
-            : item
-        )
+      ? remote.nav_links
+          .filter(
+            (item) =>
+              item.label.trim().toLowerCase() !== "blog" &&
+              item.href.trim().toLowerCase() !== "/blog"
+          )
+          .map((item) =>
+            item.label.trim().toLowerCase() === "testimonials" || item.href.trim().toLowerCase() === "/testimonials"
+              ? { label: "FAQ", href: "/faq" }
+              : item
+          )
       : base.nav_links;
+
+  // 5b. Restrict pricingPackages strictly to Publishing & Writing
+  const rawPricing = !isVerbatimUpgrade && remote.pricingPackages ? remote.pricingPackages : base.pricingPackages;
+  const mergedPricingPackages: Record<string, PricingPackageItem[]> = {
+    Publishing: rawPricing.Publishing || base.pricingPackages.Publishing,
+    Writing: rawPricing.Writing || base.pricingPackages.Writing,
+  };
 
   // 6. Upgrade legacy stale About Us strings automatically when outdated content_version
   const hasLegacyAbout =
@@ -508,7 +520,15 @@ const mergeCMSDataStatic = (remote: Partial<CMSData>, base: CMSData = fallbackCM
     about_intro_img: resolvedAboutImg,
     blogs: mergedBlogs,
     services: mergedServices,
-    pricingPackages: remote.pricingPackages || base.pricingPackages,
+    favicon_url:
+      !remote.favicon_url || remote.favicon_url === "/favicon.ico"
+        ? base.favicon_url
+        : remote.favicon_url,
+    seo_portfolio_title:
+      remote.seo_portfolio_title && !remote.seo_portfolio_title.includes("Bestselling") && !remote.seo_portfolio_title.includes("Bestsellers")
+        ? remote.seo_portfolio_title
+        : base.seo_portfolio_title,
+    pricingPackages: mergedPricingPackages,
     testimonials: mergedTestimonials,
     portfolioBooks: mergedPortfolio,
     custom_pages: Array.isArray(remote.custom_pages) ? remote.custom_pages : (base.custom_pages || []),

@@ -213,7 +213,7 @@ export const ServicesList: React.FC = () => {
           </p>
           <button
             type="button"
-            onClick={() => openServiceQuote("Combo Package")}
+            onClick={() => openServiceQuote("Publishing Packages")}
             className="bg-gold hover:bg-yellow-400 text-navy font-extrabold px-8 py-3.5 rounded-md text-sm cursor-pointer hover:scale-102 transition-transform duration-150"
           >
             Schedule Free Strategy Session

@@ -9,8 +9,6 @@ const ServicesList = lazy(() => import("./pages/ServicesList").then((m) => ({ de
 const ServiceDetails = lazy(() => import("./pages/ServiceDetails").then((m) => ({ default: m.ServiceDetails })));
 const Portfolio = lazy(() => import("./pages/Portfolio").then((m) => ({ default: m.Portfolio })));
 const Pricing = lazy(() => import("./pages/Pricing").then((m) => ({ default: m.Pricing })));
-const Blog = lazy(() => import("./pages/Blog").then((m) => ({ default: m.Blog })));
-const BlogPost = lazy(() => import("./pages/BlogPost").then((m) => ({ default: m.BlogPost })));
 const Contact = lazy(() => import("./pages/Contact").then((m) => ({ default: m.Contact })));
 const Faq = lazy(() => import("./pages/Faq").then((m) => ({ default: m.Faq })));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard").then((m) => ({ default: m.AdminDashboard })));
@@ -35,8 +33,6 @@ export default function App() {
         <Route path="/portfolio" component={Portfolio} />
         <Route path="/pricing" component={Pricing} />
         <Route path="/pricing/:category" component={Pricing} />
-        <Route path="/blog" component={Blog} />
-        <Route path="/blog/:slug" component={BlogPost} />
         <Route path="/contact" component={Contact} />
         <Route path="/faq" component={Faq} />
         <Route path="/testimonials" component={Faq} />

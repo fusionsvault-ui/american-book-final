@@ -8,7 +8,6 @@ import { GenreSection } from "../components/GenreSection";
 const QuoteModal = React.lazy(() => import("../components/QuoteModal").then(m => ({ default: m.QuoteModal })));
 import { SERVICES } from "../data/servicesData";
 import { HOME_EDITORIAL_DATA } from "../data/homeEditorialData";
-import { TESTIMONIALS, BLOG_POSTS } from "../data/websiteData";
 
 import { 
   Phone, 
@@ -23,7 +22,6 @@ import {
   ArrowRight,
   Sparkles,
   Award,
-  Clock,
   ShieldCheck,
   Globe,
   Mic
@@ -507,130 +505,6 @@ export const Home: React.FC = () => {
       {/* ================= PORTFOLIO MULTI FLOW SLIDERS ================= */}
       <BookCarousel />
 
-      {/* ================= MEET OUR PUBLISHED AUTHORS (pO.js restored) ================= */}
-      <section className="py-24 bg-white text-navy" id="meet-published-authors">
-        <div className="container mx-auto px-4 md:px-6">
-          <div className="text-center mb-14">
-            <span 
-              className="inline-block text-gold text-sm font-bold uppercase tracking-widest mb-3"
-            >
-              Published Authors
-            </span>
-            <h2 
-              className="text-3xl md:text-5xl font-serif font-black leading-tight text-navy"
-            >
-              Meet Our Published Authors
-            </h2>
-            <p 
-              className="text-gray-500 text-sm md:text-lg max-w-2xl mx-auto leading-relaxed mt-3"
-            >
-              Talented writers from across America who trusted us to bring their stories to the world.
-            </p>
-          </div>
-
-          {/* Verified Authors circular list */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-6 pt-4">
-            {[
-              { name: "James Carter", genre: "Thriller Author", img: "/author-1.webp" },
-              { name: "Amara Williams", genre: "Romance Novelist", img: "/author-2.webp" },
-              { name: "David Chen", genre: "Sci-Fi Writer", img: "/author-3.webp" },
-              { name: "Linda Foster", genre: "Memoir Author", img: "/author-4.webp" },
-              { name: "Carlos Rivera", genre: "Business Writer", img: "/author-5.webp" },
-              { name: "Yuki Tanaka", genre: "Literary Fiction", img: "/author-6.webp" }
-            ].map((author, idx) => (
-              <div 
-                key={idx}
-                className="flex flex-col items-center text-center group cursor-pointer"
-                onClick={() => openConsultation("published-author-consult")}
-                id={`author-profile-${idx}`}
-              >
-                <div className="relative mb-3">
-                  <img 
-                    src={author.img} 
-                    alt={author.name} 
-                    loading="lazy" 
-                    decoding="async" 
-                    width={96} 
-                    height={96} 
-                    className="w-24 h-24 rounded-full object-cover border-4 border-white shadow-lg group-hover:border-gold transition-colors duration-300" 
-                    referrerPolicy="no-referrer" 
-                  />
-                  <div className="absolute inset-0 rounded-full ring-2 ring-gold/0 group-hover:ring-gold/60 transition-all duration-300" />
-                </div>
-                <h4 className="font-bold font-serif text-sm text-navy group-hover:text-gold transition-colors">
-                  {author.name}
-                </h4>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Author, {author.genre}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ================= EXPERTS MARKETING CONSULTANTS BOARDS (pO.js rest) ================= */}
-      <section className="py-24 bg-navy text-white relative overflow-hidden" id="marketing-expertsboard">
-        <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#ffffff_1.5px,transparent_1.5px)] [background-size:24px_24px]" />
-        
-        <div className="container mx-auto px-4 md:px-6 relative z-10">
-          <div className="text-center max-w-4xl mx-auto mb-16">
-            <span 
-              className="inline-block text-gold text-xs md:text-sm font-bold uppercase tracking-[0.2em] mb-3"
-            >
-              Goal-Oriented Book Strategy
-            </span>
-            <h2 
-              className="text-3xl md:text-5xl font-serif font-black leading-tight text-white mb-4"
-            >
-              Connect With Our Reputable Book Marketing Experts For A Goal-Oriented Strategy That Complements Your Writing
-            </h2>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-8">
-            {(cms.testimonials && cms.testimonials.length > 0 ? cms.testimonials : TESTIMONIALS).map((testimonial, idx) => (
-              <div 
-                key={idx}
-                className="bg-white text-navy rounded-xl p-8 shadow-2xl relative flex flex-col justify-between"
-                id={`expert-quote-card-${idx}`}
-              >
-                <div>
-                  <div className="flex gap-1 mb-6">
-                    {[...Array(5)].map((_, starIdx) => (
-                      <Star key={starIdx} className="w-5 h-5 fill-gold text-gold" />
-                    ))}
-                  </div>
-                  <p className="text-gray-600 font-medium mb-8 leading-relaxed italic relative z-10 text-sm md:text-base">
-                    "{testimonial.quote}"
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-4 mt-auto border-t border-gray-150 pt-4">
-                  <img 
-                    src={testimonial.avatar} 
-                    alt={testimonial.name} 
-                    loading="lazy" 
-                    decoding="async" 
-                    width={56} 
-                    height={56} 
-                    className="w-14 h-14 rounded-full object-cover border-2 border-gold shadow-md" 
-                    referrerPolicy="no-referrer" 
-                  />
-                  <div>
-                    <h4 className="font-bold font-serif text-base text-navy">
-                      {testimonial.name}
-                    </h4>
-                    <p className="text-xs text-gray-400 font-bold">
-                      {testimonial.title}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* ================= HOME EDITORIAL CONTENT (VERBATIM FROM HOME DOC) ================= */}
       <section 
         className="relative py-24 overflow-hidden bg-[#f7f4ef]"
@@ -741,92 +615,6 @@ export const Home: React.FC = () => {
                   ))}
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ================= BLOG RESOURCE GUIDES & LATEST INSIGHTS ================= */}
-      <section className="py-20 bg-cream/70 border-t border-b border-gray-150" id="home-blog-section">
-        <div className="container mx-auto px-4 md:px-6 max-w-6xl">
-          <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
-            <div className="space-y-2">
-              <span className="text-gold font-bold uppercase tracking-widest text-xs">
-                Author Education &amp; Strategic Insights
-              </span>
-              <h2 className="text-3xl md:text-5xl font-serif font-black text-navy leading-tight">
-                Latest Publishing Guides
-              </h2>
-              <p className="text-gray-600 text-sm md:text-base max-w-xl font-normal leading-relaxed">
-                Expert roadmaps covering ghostwriting standards, cover design conversion, and dual-channel global distribution.
-              </p>
-            </div>
-            <div>
-              <Link
-                href="/blog"
-                className="inline-flex items-center gap-2 bg-navy hover:bg-gold text-white hover:text-navy font-bold text-xs md:text-sm px-5 py-2.5 rounded-lg transition-colors shadow-xs"
-              >
-                <span>Browse All 10 Guides</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-8">
-            {(cms.blogs && cms.blogs.length > 0 ? cms.blogs : BLOG_POSTS).slice(0, 3).map((post, pIdx) => (
-              <article
-                key={pIdx}
-                className="bg-white rounded-xl overflow-hidden border border-gray-150 shadow-xs hover:shadow-lg transition-all duration-300 flex flex-col justify-between group"
-              >
-                <Link href={`/blog/${post.slug}`} className="block">
-                  <div className="aspect-video relative overflow-hidden bg-navy">
-                    <img
-                      src={post.img}
-                      alt={post.title}
-                      loading="lazy"
-                      decoding="async"
-                      width={400}
-                      height={225}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                    <span className="absolute top-3 left-3 bg-gold text-navy text-[10px] font-black uppercase px-2 py-0.5 rounded shadow-xs">
-                      {post.category}
-                    </span>
-                  </div>
-                </Link>
-
-                <div className="p-6 flex-1 flex flex-col justify-between space-y-4">
-                  <div className="space-y-2">
-                    <div className="text-[11px] text-gray-400 font-semibold flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-gold" />
-                      <span>{post.readTime}</span>
-                    </div>
-
-                    <h3 className="font-serif font-bold text-navy text-lg group-hover:text-gold transition-colors line-clamp-2 leading-snug">
-                      <Link href={`/blog/${post.slug}`}>
-                        {post.title}
-                      </Link>
-                    </h3>
-
-                    <p className="text-gray-600 text-xs md:text-sm font-normal line-clamp-3 leading-relaxed">
-                      {post.excerpt}
-                    </p>
-                  </div>
-
-                  <div className="pt-4 border-t border-gray-100 flex items-center justify-between">
-                    <span className="text-xs font-semibold text-gray-500">
-                      {post.author}
-                    </span>
-                    <Link
-                      href={`/blog/${post.slug}`}
-                      className="text-xs font-bold text-navy hover:text-gold inline-flex items-center gap-1 transition-colors"
-                    >
-                      <span>Read Guide</span>
-                      <ChevronRight className="w-3.5 h-3.5 text-gold" />
-                    </Link>
-                  </div>
-                </div>
-              </article>
             ))}
           </div>
         </div>

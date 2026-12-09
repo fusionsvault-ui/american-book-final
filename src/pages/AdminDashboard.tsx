@@ -1318,7 +1318,7 @@ export const AdminDashboard: React.FC = () => {
           desc: formData.seo_contact_desc,
           h1: formData.seo_contact_h1,
           slug: "/contact",
-          pageLabel: "Contact & Consultation",
+          pageLabel: "Contact Us & Consultation",
           isService: false,
           titleKey: "seo_contact_title" as keyof CMSData,
           descKey: "seo_contact_desc" as keyof CMSData,
@@ -1400,7 +1400,7 @@ export const AdminDashboard: React.FC = () => {
       { id: "pricing", label: "Pricing Packages", slug: "/pricing", type: "core" as const, rawSlug: "/pricing" },
       { id: "blog", label: "Blog & Guides Hub", slug: "/blog", type: "core" as const, rawSlug: "/blog" },
       { id: "testimonials", label: "Author Testimonials", slug: "/testimonials", type: "core" as const, rawSlug: "/testimonials" },
-      { id: "contact", label: "Contact & Consultation", slug: "/contact", type: "core" as const, rawSlug: "/contact" },
+      { id: "contact", label: "Contact Us & Consultation", slug: "/contact", type: "core" as const, rawSlug: "/contact" },
     ];
     const services = allServicesList.map((s) => ({
       id: `service:${s.slug}`,
@@ -4051,7 +4051,6 @@ export const AdminDashboard: React.FC = () => {
                         { label: "Services", href: "/services" },
                         { label: "Portfolio", href: "/portfolio" },
                         { label: "Pricing", href: "/pricing" },
-                        { label: "Blog", href: "/blog" },
                         { label: "FAQ", href: "/faq" },
                         { label: "Contact", href: "/contact" },
                       ];

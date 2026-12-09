@@ -1,23 +1,32 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useRoute } from "wouter";
 import { useCMS } from "../components/CMSContext";
 import { Layout } from "../components/Layout";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { QuoteModal } from "../components/QuoteModal";
 import { PRICING_PACKAGES, PRICING_CATEGORIES } from "../data/websiteData";
-import { Star, Check, Sparkles, ChevronRight, FileText, ShieldCheck, Clock, Award, Phone } from "lucide-react";
+import { Check, Sparkles, ChevronRight, FileText, ShieldCheck, Clock, Award, Phone } from "lucide-react";
 import { submitLead } from "../lib/leads";
 
 export const Pricing: React.FC = () => {
   const { data: cms } = useCMS();
+  const [, params] = useRoute<{ category?: string }>("/pricing/:category");
+  const routeCategory = params?.category?.toLowerCase();
+  const resolvedRouteCat = routeCategory === "writing" ? "Writing" : "Publishing";
+
   const [modalOpen, setModalOpen] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState("Combo");
+  const [selectedCategory, setSelectedCategory] = useState(resolvedRouteCat);
   const [quoteSource, setQuoteSource] = useState("pricing-page");
+
+  useEffect(() => {
+    setSelectedCategory(routeCategory === "writing" ? "Writing" : "Publishing");
+  }, [routeCategory]);
 
   // Custom Quote quick request form
   const [quoteName, setQuoteName] = useState("");
   const [quoteEmail, setQuoteEmail] = useState("");
   const [quotePhone, setQuotePhone] = useState("");
-  const [quoteService, setQuoteService] = useState("All-in-One Publishing");
+  const [quoteService, setQuoteService] = useState("Publishing Packages");
   const [quoteDetails, setQuoteDetails] = useState("");
   const [quoteSubmitted, setQuoteSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -99,7 +108,7 @@ export const Pricing: React.FC = () => {
                     : "bg-white text-gray-600 hover:bg-gray-100 border border-gray-200"
                 }`}
               >
-                {cat}
+                {cat} Packages
               </button>
             ))}
           </div>
@@ -329,13 +338,15 @@ export const Pricing: React.FC = () => {
                         onChange={(e) => setQuoteService(e.target.value)}
                         className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 text-xs text-navy outline-none focus:border-gold"
                       >
-                        <option value="All-in-One Publishing">All-in-One Publishing Combo</option>
-                        <option value="Ghostwriting">Ghostwriting / Manuscript Creation</option>
-                        <option value="Book Editing">Book Editing & Proofreading</option>
-                        <option value="Cover Design & Formatting">Cover Design & Formatting</option>
-                        <option value="Book Marketing & PR">Book Marketing & PR</option>
-                        <option value="Audiobook Production">Audiobook Production</option>
-                        <option value="Children's Book Publishing">Children's Book Publishing</option>
+                        <option value="Publishing Packages">Publishing Packages</option>
+                        <option value="Writing Packages">Writing Packages</option>
+                        <option value="Ghostwriting">Ghost Writing</option>
+                        <option value="Book Writing">Book Writing</option>
+                        <option value="Book Editing & Proofreading">Book Editing &amp; Proofreading</option>
+                        <option value="Book Cover Design">Book Cover Design</option>
+                        <option value="Book Marketing">Book Marketing</option>
+                        <option value="Audiobook Publishing">Audiobook Publishing</option>
+                        <option value="Children's Book Writing">Children&apos;s Book Writing</option>
                       </select>
                     </div>
                   </div>

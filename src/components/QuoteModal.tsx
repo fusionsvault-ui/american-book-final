@@ -29,9 +29,6 @@ export const QuoteModal: React.FC<QuoteModalProps> = ({
     if (defaultService && !names.includes(defaultService)) {
       names.unshift(defaultService);
     }
-    if (!names.includes("Combo Package")) {
-      names.push("Combo Package");
-    }
     return names;
   }, [cms.services, defaultService]);
 
