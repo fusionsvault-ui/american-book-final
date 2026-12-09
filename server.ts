@@ -5,6 +5,7 @@ import dotenv from "dotenv";
 import compression from "compression";
 import mongoose from "mongoose";
 import nodemailer from "nodemailer";
+import crypto from "crypto";
 import { initializeApp as initFirebaseApp } from "firebase/app";
 import {
   getFirestore as getFirebaseFirestore,
@@ -280,40 +281,287 @@ if (firestoreDb) {
   })();
 }
 
-// ADMIN Authentication API Endpoint
+// ================= ROLE-BASED ADMIN AUTHENTICATION (FULL vs SEO LIMITED) =================
+type AdminRole = "full" | "seo";
+
+const ADMIN_TOKEN_SECRET = process.env.ADMIN_SESSION_SECRET || crypto.randomBytes(32).toString("hex");
+const AUTH_FILE = path.join(process.cwd(), "cms_auth.json");
+
+interface SeoAuthConfig {
+  seoUsername: string;
+  seoPasswordHash: string;
+  updatedAt?: string;
+}
+
+let seoAuthConfig: SeoAuthConfig = {
+  seoUsername: process.env.SEO_ADMIN_USERNAME || "seo",
+  seoPasswordHash: "",
+};
+
+try {
+  if (fs.existsSync(AUTH_FILE)) {
+    const parsed = JSON.parse(fs.readFileSync(AUTH_FILE, "utf-8"));
+    if (parsed && typeof parsed === "object") {
+      seoAuthConfig = {
+        seoUsername: parsed.seoUsername || seoAuthConfig.seoUsername,
+        seoPasswordHash: parsed.seoPasswordHash || "",
+        updatedAt: parsed.updatedAt,
+      };
+    }
+  }
+} catch (e) {
+  console.warn("[AUTH] Could not load cms_auth.json:", e);
+}
+
+const hashPassword = (password: string): string => {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${derived}`;
+};
+
+const verifyPasswordHash = (password: string, storedHash: string): boolean => {
+  try {
+    const [salt, keyHex] = storedHash.split(":");
+    if (!salt || !keyHex) return false;
+    const keyBuf = Buffer.from(keyHex, "hex");
+    const derivedBuf = crypto.scryptSync(password, salt, 64);
+    if (keyBuf.length !== derivedBuf.length) return false;
+    return crypto.timingSafeEqual(keyBuf, derivedBuf);
+  } catch {
+    return false;
+  }
+};
+
+const signAdminToken = (username: string, role: AdminRole): string => {
+  const payload = Buffer.from(
+    JSON.stringify({
+      u: username,
+      r: role,
+      exp: Date.now() + 1000 * 60 * 60 * 12, // 12h session
+    })
+  ).toString("base64url");
+  const sig = crypto.createHmac("sha256", ADMIN_TOKEN_SECRET).update(payload).digest("base64url");
+  return `${payload}.${sig}`;
+};
+
+const parseBearerAuth = (req: express.Request): { username: string; role: AdminRole } | null => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) return null;
+  const token = authHeader.slice(7).trim();
+  const [payloadB64, sigB64] = token.split(".");
+  if (!payloadB64 || !sigB64) return null;
+  try {
+    const expectedSig = crypto.createHmac("sha256", ADMIN_TOKEN_SECRET).update(payloadB64).digest("base64url");
+    const sigBuf = Buffer.from(sigB64);
+    const expBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+    const parsed = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf-8"));
+    if (!parsed?.exp || Date.now() > Number(parsed.exp)) return null;
+    if (parsed.r !== "full" && parsed.r !== "seo") return null;
+    return { username: String(parsed.u || ""), role: parsed.r };
+  } catch {
+    return null;
+  }
+};
+
+const requireAdminRole = (...allowedRoles: AdminRole[]) => {
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const session = parseBearerAuth(req);
+    if (!session) {
+      return res.status(401).json({ success: false, error: "Authentication required" });
+    }
+    if (!allowedRoles.includes(session.role)) {
+      return res.status(403).json({ success: false, error: "Insufficient permissions for this resource" });
+    }
+    (req as any).adminSession = session;
+    next();
+  };
+};
+
+const sanitizePublicCMS = (data: Record<string, any>) => {
+  if (!data || typeof data !== "object") return data;
+  const copy = { ...data };
+  delete copy.admin_password;
+  delete copy.seo_password_hash;
+  return copy;
+};
+
+const loadSeoAuthFromFirestore = async (): Promise<SeoAuthConfig> => {
+  if (firestoreDb) {
+    try {
+      const authSnap = await fsGetDoc(fsDoc(firestoreDb, "cms", "admin_auth"));
+      if (authSnap.exists()) {
+        const d = authSnap.data() || {};
+        seoAuthConfig = {
+          seoUsername: d.seoUsername || seoAuthConfig.seoUsername || "seo",
+          seoPasswordHash: d.seoPasswordHash || seoAuthConfig.seoPasswordHash || "",
+          updatedAt: d.updatedAt,
+        };
+      }
+    } catch (e) {
+      console.warn("[AUTH] Firestore auth read warning:", e);
+    }
+  }
+  return seoAuthConfig;
+};
+
+const saveSeoAuthConfig = async (nextConfig: SeoAuthConfig) => {
+  seoAuthConfig = nextConfig;
+  if (firestoreDb) {
+    try {
+      await fsSetDoc(fsDoc(firestoreDb, "cms", "admin_auth"), nextConfig, { merge: true });
+    } catch (e) {
+      console.warn("[AUTH] Firestore auth save warning:", e);
+    }
+  }
+  try {
+    fs.writeFileSync(AUTH_FILE, JSON.stringify(nextConfig, null, 2), "utf-8");
+  } catch (e) {
+    console.warn("[AUTH] Local auth file write warning:", e);
+  }
+};
+
+if (firestoreDb) {
+  loadSeoAuthFromFirestore().catch(() => {});
+}
+
+// Check SEO setup status (never exposes passwords or hashes)
+app.get("/api/admin/auth-status", async (_req, res) => {
+  const current = await loadSeoAuthFromFirestore();
+  const envSeoPass = process.env.SEO_ADMIN_PASSWORD || "";
+  const envSeoUser = process.env.SEO_ADMIN_USERNAME || "";
+  return res.json({
+    seoConfigured: Boolean(envSeoPass || current.seoPasswordHash),
+    seoUsername: envSeoUser || current.seoUsername || "seo",
+  });
+});
+
+// ADMIN Authentication API Endpoint (Supports Full Admin & SEO Limited Role)
 app.post("/api/admin/login", async (req, res) => {
   const { username, password } = req.body;
   if (!username || !password) {
     return res.status(400).json({ success: false, error: "Username and password are required" });
   }
 
-  let validUser = "admin";
-  let validPass = "RRAdmin786110@seo";
+  let validUser = process.env.ADMIN_USERNAME || "admin";
+  let validPass = process.env.ADMIN_PASSWORD || "RRAdmin786110@seo";
 
-  if (mongoConnected) {
-    try {
-      const record = await CMSModel.findOne({ key: "website_cms" });
-      if (record?.data) {
-        validUser = record.data.admin_username || validUser;
-        validPass = (record.data.admin_password && record.data.admin_password !== "admin123") ? record.data.admin_password : validPass;
-      }
-    } catch (e) {}
-  } else {
-    validUser = cmsContent.admin_username || validUser;
-    validPass = (cmsContent.admin_password && cmsContent.admin_password !== "admin123") ? cmsContent.admin_password : validPass;
+  if (!process.env.ADMIN_PASSWORD) {
+    if (mongoConnected) {
+      try {
+        const record = await CMSModel.findOne({ key: "website_cms" });
+        if (record?.data) {
+          validUser = record.data.admin_username || validUser;
+          validPass = (record.data.admin_password && record.data.admin_password !== "admin123") ? record.data.admin_password : validPass;
+        }
+      } catch (e) {}
+    } else {
+      validUser = cmsContent.admin_username || validUser;
+      validPass = (cmsContent.admin_password && cmsContent.admin_password !== "admin123") ? cmsContent.admin_password : validPass;
+    }
   }
 
   const cleanUser = String(username).trim().toLowerCase();
-  const isMatch =
-    (cleanUser === validUser.toLowerCase() || cleanUser === "fusionsvault@gmail.com") &&
-    String(password) === validPass;
+  const rawPassword = String(password);
 
-  if (isMatch) {
-    const token = `adm_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-    return res.json({ success: true, token, username: validUser });
-  } else {
-    return res.status(401).json({ success: false, error: "Invalid username or password. Please verify credentials." });
+  // 1. Check Full Admin credentials
+  const isFullMatch =
+    (cleanUser === validUser.toLowerCase() || cleanUser === "fusionsvault@gmail.com") &&
+    rawPassword === validPass;
+
+  if (isFullMatch) {
+    const token = signAdminToken(validUser, "full");
+    return res.json({ success: true, token, role: "full", username: validUser });
   }
+
+  // 2. Check SEO Limited Account credentials (env override OR hashed Firestore/server store)
+  const currentSeo = await loadSeoAuthFromFirestore();
+  const envSeoPass = process.env.SEO_ADMIN_PASSWORD || "";
+  const seoUser = (process.env.SEO_ADMIN_USERNAME || currentSeo.seoUsername || "seo").trim();
+
+  let isSeoMatch = false;
+  if (cleanUser === seoUser.toLowerCase()) {
+    if (envSeoPass) {
+      isSeoMatch = rawPassword === envSeoPass;
+    } else if (currentSeo.seoPasswordHash) {
+      isSeoMatch = verifyPasswordHash(rawPassword, currentSeo.seoPasswordHash);
+    }
+  }
+
+  if (isSeoMatch) {
+    const token = signAdminToken(seoUser, "seo");
+    return res.json({ success: true, token, role: "seo", username: seoUser });
+  }
+
+  return res.status(401).json({ success: false, error: "Invalid username or password. Please verify credentials." });
+});
+
+// One-time initial SEO account setup (locks permanently once claimed or if SEO_ADMIN_PASSWORD env is set)
+app.post("/api/admin/seo-bootstrap", async (req, res) => {
+  const currentSeo = await loadSeoAuthFromFirestore();
+  if (process.env.SEO_ADMIN_PASSWORD || currentSeo.seoPasswordHash) {
+    return res.status(409).json({
+      success: false,
+      error: "SEO account is already configured. Please ask Full Admin to reset it under Security & Tools.",
+    });
+  }
+
+  const seoUsername = String(req.body?.username || "seo").trim();
+  const seoPassword = String(req.body?.password || "");
+  if (seoUsername.length < 3 || seoUsername.length > 40) {
+    return res.status(400).json({ success: false, error: "SEO username must be between 3 and 40 characters." });
+  }
+  if (seoPassword.length < 8) {
+    return res.status(400).json({ success: false, error: "SEO password must be at least 8 characters." });
+  }
+  if (seoUsername.toLowerCase() === (cmsContent.admin_username || "admin").toLowerCase() || seoUsername.toLowerCase() === "fusionsvault@gmail.com") {
+    return res.status(400).json({ success: false, error: "SEO username cannot match the Full Admin username." });
+  }
+
+  await saveSeoAuthConfig({
+    seoUsername,
+    seoPasswordHash: hashPassword(seoPassword),
+    updatedAt: new Date().toISOString(),
+  });
+
+  const token = signAdminToken(seoUsername, "seo");
+  return res.status(201).json({ success: true, token, role: "seo", username: seoUsername });
+});
+
+// Full Admin ONLY: Create or update SEO Limited Account ID & Password
+app.post("/api/admin/seo-credentials", requireAdminRole("full"), async (req, res) => {
+  const seoUsername = String(req.body?.username || "").trim();
+  const seoPassword = String(req.body?.password || "");
+  const currentSeo = await loadSeoAuthFromFirestore();
+
+  if (seoUsername.length < 3 || seoUsername.length > 40) {
+    return res.status(400).json({ success: false, error: "SEO username must be between 3 and 40 characters." });
+  }
+  if (seoUsername.toLowerCase() === (cmsContent.admin_username || "admin").toLowerCase() || seoUsername.toLowerCase() === "fusionsvault@gmail.com") {
+    return res.status(400).json({ success: false, error: "SEO username must be different from Full Admin username." });
+  }
+
+  let nextHash = currentSeo.seoPasswordHash;
+  if (seoPassword) {
+    if (seoPassword.length < 8) {
+      return res.status(400).json({ success: false, error: "SEO password must be at least 8 characters." });
+    }
+    nextHash = hashPassword(seoPassword);
+  } else if (!nextHash && !process.env.SEO_ADMIN_PASSWORD) {
+    return res.status(400).json({ success: false, error: "Please enter a password (at least 8 characters)." });
+  }
+
+  await saveSeoAuthConfig({
+    seoUsername,
+    seoPasswordHash: nextHash,
+    updatedAt: new Date().toISOString(),
+  });
+
+  return res.json({
+    success: true,
+    seoUsername,
+    seoConfigured: Boolean(process.env.SEO_ADMIN_PASSWORD || nextHash),
+  });
 });
 
 // ADMIN Content CMS API Endpoints (Strictly Uncached for Instant Live Reflection)
@@ -328,7 +576,7 @@ app.get("/api/admin/content", async (req, res) => {
       if (snap.exists()) {
         const liveData = snap.data();
         cmsContent = { ...cmsContent, ...liveData };
-        return res.json(liveData);
+        return res.json(sanitizePublicCMS(liveData));
       }
     } catch (err) {
       console.warn("[FIREBASE FIRESTORE] Error fetching CMS content:", err);
@@ -339,22 +587,22 @@ app.get("/api/admin/content", async (req, res) => {
     try {
       const record = await CMSModel.findOne({ key: "website_cms" });
       if (record) {
-        return res.json(record.data);
+        return res.json(sanitizePublicCMS(record.data));
       } else {
         // Seed default content in mongo
         const newRecord = new CMSModel({ key: "website_cms", data: cmsContent });
         await newRecord.save();
-        return res.json(cmsContent);
+        return res.json(sanitizePublicCMS(cmsContent));
       }
     } catch (err) {
       console.error("[CMS DB] Error fetching CMS content from Mongo:", err);
     }
   }
-  return res.json(cmsContent);
+  return res.json(sanitizePublicCMS(cmsContent));
 });
 
 // Explicit Cache Purge & Live Resync Route
-app.post("/api/admin/clear-cache", async (req, res) => {
+app.post("/api/admin/clear-cache", requireAdminRole("full", "seo"), async (req, res) => {
   res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
   res.setHeader("Pragma", "no-cache");
   res.setHeader("Expires", "0");
@@ -374,7 +622,7 @@ app.post("/api/admin/clear-cache", async (req, res) => {
       success: true,
       message: "Cache cleared successfully across memory, disk, and cloud database.",
       timestamp: new Date().toISOString(),
-      data: cmsContent,
+      data: sanitizePublicCMS(cmsContent),
     });
   } catch (err) {
     console.error("[CMS CACHE] Failed to clear cache:", err);
@@ -383,8 +631,19 @@ app.post("/api/admin/clear-cache", async (req, res) => {
 });
 
 
-app.post("/api/admin/content", async (req, res) => {
-  const updatedData = req.body;
+app.post("/api/admin/content", requireAdminRole("full", "seo"), async (req, res) => {
+  const session = (req as any).adminSession as { username: string; role: AdminRole };
+  const rawBody = { ...(req.body || {}) };
+  if (session.role !== "full") {
+    delete rawBody.admin_username;
+    delete rawBody.admin_password;
+    delete rawBody.hosting_settings;
+    delete rawBody.seo_username;
+    delete rawBody.seo_password_hash;
+  } else if (!rawBody.admin_password) {
+    delete rawBody.admin_password;
+  }
+  const updatedData = rawBody;
   cmsContent = { ...cmsContent, ...updatedData };
 
   // 1. Permanently Save to Cloud Firebase Firestore
@@ -430,11 +689,11 @@ app.post("/api/admin/content", async (req, res) => {
     console.error("[CMS DB] Failed writing cms_content.json / SEO files:", e);
   }
 
-  return res.json({ success: true, data: cmsContent });
+  return res.json({ success: true, data: sanitizePublicCMS(cmsContent) });
 });
 
-// Live Hosting Infrastructure & Expiration Stats Endpoint
-app.get("/api/admin/hosting-stats", async (req, res) => {
+// Live Hosting Infrastructure & Expiration Stats Endpoint (Full Admin Only)
+app.get("/api/admin/hosting-stats", requireAdminRole("full"), async (req, res) => {
   try {
     let totalSizeMb = 594;
     try {
@@ -535,8 +794,8 @@ app.get("/google:verificationCode.html", (req, res) => {
   return res.send(`google-site-verification: google${verificationCode}.html`);
 });
 
-// GET CRM leads
-app.get("/api/leads", async (req, res) => {
+// GET CRM leads (Full Admin Only)
+app.get("/api/leads", requireAdminRole("full"), async (req, res) => {
   if (firestoreDb) {
     try {
       const snap = await fsGetDocs(fsCollection(firestoreDb, "leads"));
@@ -560,8 +819,8 @@ app.get("/api/leads", async (req, res) => {
   return res.json(leads);
 });
 
-// DELETE CRM lead
-app.delete("/api/leads/:id", async (req, res) => {
+// DELETE CRM lead (Full Admin Only)
+app.delete("/api/leads/:id", requireAdminRole("full"), async (req, res) => {
   const { id } = req.params;
 
   if (firestoreDb) {
@@ -691,9 +950,15 @@ app.get("/api/visitor/geo", (req, res) => {
 });
 
 
-// GET Chat log telemetry (supports ?sessionId= filter)
+// GET Chat log telemetry (supports ?sessionId= filter for public widget; full list requires Full Admin)
 app.get("/api/chat-messages", async (req, res) => {
   const { sessionId } = req.query;
+  if (!sessionId) {
+    const session = parseBearerAuth(req);
+    if (!session || session.role !== "full") {
+      return res.status(403).json({ success: false, error: "Full Admin access required" });
+    }
+  }
   let allMsgs: any[] = [];
 
   if (firestoreDb) {
@@ -727,8 +992,8 @@ app.get("/api/chat-messages", async (req, res) => {
   return res.json(allMsgs);
 });
 
-// GET Live Chat Sessions Summary with active visitor count & tawk.to profiles
-app.get("/api/chat/sessions", async (req, res) => {
+// GET Live Chat Sessions Summary (Full Admin Only)
+app.get("/api/chat/sessions", requireAdminRole("full"), async (req, res) => {
   const now = Date.now();
   let allMessages: any[] = [];
   const sessionMap: Record<string, any> = {};
@@ -839,8 +1104,8 @@ app.get("/api/chat/sessions", async (req, res) => {
   });
 });
 
-// Admin Reply route
-app.post("/api/chat/reply", async (req, res) => {
+// Admin Reply route (Full Admin Only)
+app.post("/api/chat/reply", requireAdminRole("full"), async (req, res) => {
   const { sessionId, text } = req.body;
   if (!sessionId || !text) {
     return res.status(400).json({ error: "sessionId and text are required" });

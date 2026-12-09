@@ -297,13 +297,13 @@ export interface CMSContextType {
   loading: boolean;
   dbConnected: boolean;
   syncStatus: "synced" | "saving" | "offline" | "connecting";
-  saveData: (newData: CMSData) => Promise<boolean>;
+  saveData: (newData: CMSData, authToken?: string) => Promise<boolean>;
   refresh: () => Promise<void>;
-  clearCache: () => Promise<boolean>;
+  clearCache: (authToken?: string) => Promise<boolean>;
   updateBlog: (blog: BlogPostItem) => Promise<boolean>;
   deleteBlog: (slug: string) => Promise<boolean>;
   addBlog: (blog: BlogPostItem) => Promise<boolean>;
-  resetToDefaults: () => Promise<boolean>;
+  resetToDefaults: (authToken?: string) => Promise<boolean>;
 }
 
 const CMSContext = createContext<CMSContextType | undefined>(undefined);
@@ -619,7 +619,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  const saveData = async (newData: CMSData): Promise<boolean> => {
+  const saveData = async (newData: CMSData, authToken?: string): Promise<boolean> => {
     setSyncStatus("saving");
     let firestoreSuccess = false;
     let apiSuccess = false;
@@ -632,13 +632,14 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updatedAt: new Date().toISOString(),
       })
     );
+    delete sanitizedPayload.admin_password;
 
-    // 1. Permanently Save to Firebase Firestore
+    // 1. Permanently Save to Firebase Firestore (merge preserves server-only fields)
     try {
       const { db } = await import("../lib/firebase");
       const { doc, setDoc } = await import("firebase/firestore");
       const cmsDocRef = doc(db, "cms", "website_content");
-      await setDoc(cmsDocRef, sanitizedPayload);
+      await setDoc(cmsDocRef, sanitizedPayload, { merge: true });
       firestoreSuccess = true;
       setDbConnected(true);
       setSyncStatus("synced");
@@ -649,10 +650,12 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // 2. Synchronize with Server API to maintain server-side SEO files (sitemap, robots)
     try {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (authToken) headers.Authorization = `Bearer ${authToken}`;
       const res = await fetch("/api/admin/content", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(sanitizedPayload),
+        headers,
+        body: JSON.stringify(newData.admin_password ? { ...sanitizedPayload, admin_password: newData.admin_password } : sanitizedPayload),
       });
       if (res.ok) apiSuccess = true;
     } catch (err) {
@@ -688,11 +691,11 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return await saveData(updated);
   };
 
-  const resetToDefaults = async (): Promise<boolean> => {
-    return await saveData(fallbackCMSData);
+  const resetToDefaults = async (authToken?: string): Promise<boolean> => {
+    return await saveData(fallbackCMSData, authToken);
   };
 
-  const clearCache = async (): Promise<boolean> => {
+  const clearCache = async (authToken?: string): Promise<boolean> => {
     setSyncStatus("saving");
     try {
       // 1. Clear client caches
@@ -708,12 +711,14 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       // 2. Call server endpoint to purge memory cache
       try {
+        const headers: Record<string, string> = {
+          "Cache-Control": "no-cache, no-store, must-revalidate",
+          "Pragma": "no-cache",
+        };
+        if (authToken) headers.Authorization = `Bearer ${authToken}`;
         await fetch("/api/admin/clear-cache", {
           method: "POST",
-          headers: {
-            "Cache-Control": "no-cache, no-store, must-revalidate",
-            "Pragma": "no-cache",
-          },
+          headers,
         });
       } catch (e) {}
 

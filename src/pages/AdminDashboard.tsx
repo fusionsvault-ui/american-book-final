@@ -131,16 +131,31 @@ export const AdminDashboard: React.FC = () => {
   const { data: cms, saveData, refresh, clearCache, resetToDefaults, dbConnected, syncStatus } = useCMS();
 
   // ================= AUTHENTICATION STATE =================
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    return sessionStorage.getItem("admin_authenticated") === "true" ||
-      localStorage.getItem("admin_authenticated") === "true";
-  });
+  const [authToken, setAuthToken] = useState<string>("");
+  const [adminRole, setAdminRole] = useState<"full" | "seo">("full");
+  const [loggedInUsername, setLoggedInUsername] = useState<string>("");
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [loginUsername, setLoginUsername] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [loginError, setLoginError] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
+
+  // SEO Account Status & First-Time Setup State
+  const [seoConfigured, setSeoConfigured] = useState<boolean | null>(null);
+  const [seoSetupMode, setSeoSetupMode] = useState(false);
+  const [seoSetupUsername, setSeoSetupUsername] = useState("seo");
+  const [seoSetupPassword, setSeoSetupPassword] = useState("");
+  const [seoSetupConfirm, setSeoSetupConfirm] = useState("");
+  const [seoSetupError, setSeoSetupError] = useState("");
+  const [seoSetupLoading, setSeoSetupLoading] = useState(false);
+
+  // Full Admin -> SEO Credentials Editor State
+  const [newAdminPassword, setNewAdminPassword] = useState("");
+  const [seoCredUsername, setSeoCredUsername] = useState("seo");
+  const [seoCredPassword, setSeoCredPassword] = useState("");
+  const [seoCredStatus, setSeoCredStatus] = useState<"idle" | "saving" | "success" | "error">("idle");
+  const [seoCredMessage, setSeoCredMessage] = useState("");
 
   // Cache clearing state
   const [isClearingCache, setIsClearingCache] = useState(false);
@@ -149,7 +164,7 @@ export const AdminDashboard: React.FC = () => {
   const handleClearCache = async () => {
     setIsClearingCache(true);
     try {
-      const ok = await clearCache();
+      const ok = await clearCache(authToken);
       if (ok) {
         setCacheToast("⚡ Cache purged! Latest CMS & Firestore changes are now 100% live on all devices.");
         setTimeout(() => setCacheToast(""), 5000);
@@ -337,9 +352,32 @@ export const AdminDashboard: React.FC = () => {
     setFormData(cms);
   }, [cms]);
 
-  // Fetch leads and attach realtime Firestore listener when authenticated
+  // Load SEO credential status on mount
   useEffect(() => {
-    if (!isAuthenticated) return;
+    try {
+      sessionStorage.removeItem("admin_authenticated");
+      localStorage.removeItem("admin_authenticated");
+    } catch {}
+    fetch("/api/admin/auth-status")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) {
+          setSeoConfigured(Boolean(d.seoConfigured));
+          if (d.seoUsername) {
+            setSeoSetupUsername(d.seoUsername);
+            setSeoCredUsername(d.seoUsername);
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // Fetch leads and attach realtime Firestore listener ONLY for Full Admin
+  useEffect(() => {
+    if (!isAuthenticated || adminRole !== "full") {
+      setLeads([]);
+      return;
+    }
     fetchLeads();
 
     let unsubLeads: (() => void) | undefined;
@@ -364,11 +402,15 @@ export const AdminDashboard: React.FC = () => {
     return () => {
       if (unsubLeads) unsubLeads();
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, adminRole, authToken]);
 
-  // Live Chat Real-Time Firestore Listeners (no stale closure, no polling jumps!)
+  // Live Chat Real-Time Firestore Listeners ONLY for Full Admin
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || adminRole !== "full") {
+      setChatSessions([]);
+      setLiveVisitorCount(0);
+      return;
+    }
 
     let unsubChat: (() => void) | undefined;
     let unsubVisitor: (() => void) | undefined;
@@ -420,9 +462,10 @@ export const AdminDashboard: React.FC = () => {
       if (unsubChat) unsubChat();
       if (unsubVisitor) unsubVisitor();
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, adminRole, authToken]);
 
   const fetchChatSessions = async () => {
+    if (adminRole !== "full") return;
     // Primary: Direct Firestore read so Admin always sees the true database state
     try {
       const { db } = await import("../lib/firebase");
@@ -449,7 +492,9 @@ export const AdminDashboard: React.FC = () => {
 
     // Fallback: Server API
     try {
-      const res = await fetch("/api/chat/sessions");
+      const res = await fetch("/api/chat/sessions", {
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined,
+      });
       if (res.ok) {
         const data = await res.json();
         if (data.sessions && data.sessions.length > 0) {
@@ -466,10 +511,13 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const fetchLeads = async () => {
+    if (adminRole !== "full") return;
     setIsLoadingLeads(true);
     let loadedLeads: any[] = [];
     try {
-      const res = await fetch("/api/leads");
+      const res = await fetch("/api/leads", {
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined,
+      });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data) && data.length > 0) {
@@ -504,9 +552,12 @@ export const AdminDashboard: React.FC = () => {
   const [hostingLoading, setHostingLoading] = useState(false);
 
   const fetchHostingStats = async () => {
+    if (adminRole !== "full") return;
     setHostingLoading(true);
     try {
-      const res = await fetch("/api/admin/hosting-stats");
+      const res = await fetch("/api/admin/hosting-stats", {
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined,
+      });
       if (res.ok) {
         const data = await res.json();
         setHostingStats(data);
@@ -519,10 +570,18 @@ export const AdminDashboard: React.FC = () => {
   };
 
   useEffect(() => {
-    if (isAuthenticated && (activeTab === "hosting" || activeTab === "dashboard")) {
+    if (isAuthenticated && adminRole === "full" && (activeTab === "hosting" || activeTab === "dashboard")) {
       fetchHostingStats();
     }
-  }, [isAuthenticated, activeTab]);
+  }, [isAuthenticated, adminRole, activeTab, authToken]);
+
+  // Enforce allowed tabs when signed in as SEO Limited role
+  const SEO_ALLOWED_TABS: AdminTab[] = ["dashboard", "seo", "services", "pages", "portfolio", "media", "header_branding"];
+  useEffect(() => {
+    if (isAuthenticated && adminRole === "seo" && !SEO_ALLOWED_TABS.includes(activeTab)) {
+      setActiveTab("seo");
+    }
+  }, [isAuthenticated, adminRole, activeTab]);
 
   // ================= AUTHENTICATION HANDLERS =================
   const handleLogin = async (e: React.FormEvent) => {
@@ -541,58 +600,111 @@ export const AdminDashboard: React.FC = () => {
       });
 
       const data = await res.json();
-      if (res.ok && data.success) {
-        if (rememberMe) {
-          localStorage.setItem("admin_authenticated", "true");
-        }
-        sessionStorage.setItem("admin_authenticated", "true");
+      if (res.ok && data.success && data.token) {
+        const role: "full" | "seo" = data.role === "seo" ? "seo" : "full";
+        setAuthToken(data.token);
+        setAdminRole(role);
+        setLoggedInUsername(data.username || loginUsername.trim());
+        setActiveTab(role === "seo" ? "seo" : "dashboard");
         setIsAuthenticated(true);
         setLoginError("");
         return;
       }
 
-      // Local fallback verification
-      const validUser = formData.admin_username || "admin";
-      const validPass = formData.admin_password || "RRAdmin786110@seo";
-      const cleanUser = loginUsername.trim().toLowerCase();
-      if (
-        (cleanUser === validUser.toLowerCase() || cleanUser === "fusionsvault@gmail.com") &&
-        loginPassword === validPass
-      ) {
-        if (rememberMe) {
-          localStorage.setItem("admin_authenticated", "true");
-        }
-        sessionStorage.setItem("admin_authenticated", "true");
-        setIsAuthenticated(true);
-        setLoginError("");
-      } else {
-        setLoginError(data?.error || "Invalid username or password. Please verify your credentials.");
-      }
+      setLoginError(data?.error || "Invalid username or password. Please verify your credentials.");
     } catch (err) {
-      const validUser = formData.admin_username || "admin";
-      const validPass = formData.admin_password || "RRAdmin786110@seo";
-      const cleanUser = loginUsername.trim().toLowerCase();
-      if (
-        (cleanUser === validUser.toLowerCase() || cleanUser === "fusionsvault@gmail.com") &&
-        loginPassword === validPass
-      ) {
-        if (rememberMe) {
-          localStorage.setItem("admin_authenticated", "true");
-        }
-        sessionStorage.setItem("admin_authenticated", "true");
-        setIsAuthenticated(true);
-        setLoginError("");
-      } else {
-        setLoginError("Invalid username or password. Please verify your credentials.");
-      }
+      setLoginError("Unable to reach authentication server. Please try again.");
     } finally {
       setLoginLoading(false);
     }
   };
 
+  const handleBootstrapSeo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSeoSetupError("");
+    if (seoSetupPassword.length < 8) {
+      setSeoSetupError("Password must be at least 8 characters long.");
+      return;
+    }
+    if (seoSetupPassword !== seoSetupConfirm) {
+      setSeoSetupError("Passwords do not match.");
+      return;
+    }
+    setSeoSetupLoading(true);
+    try {
+      const res = await fetch("/api/admin/seo-bootstrap", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: seoSetupUsername.trim() || "seo",
+          password: seoSetupPassword,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.token) {
+        setSeoConfigured(true);
+        setAuthToken(data.token);
+        setAdminRole("seo");
+        setLoggedInUsername(data.username || "seo");
+        setActiveTab("seo");
+        setIsAuthenticated(true);
+        setSeoSetupMode(false);
+        setSeoSetupPassword("");
+        setSeoSetupConfirm("");
+      } else {
+        setSeoSetupError(data?.error || "Could not create SEO access account.");
+      }
+    } catch {
+      setSeoSetupError("Network error while creating SEO access.");
+    } finally {
+      setSeoSetupLoading(false);
+    }
+  };
+
+  const handleSaveSeoCredentials = async () => {
+    setSeoCredStatus("saving");
+    setSeoCredMessage("");
+    try {
+      const res = await fetch("/api/admin/seo-credentials", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({
+          username: seoCredUsername.trim(),
+          password: seoCredPassword,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setSeoConfigured(true);
+        setSeoCredPassword("");
+        setSeoCredStatus("success");
+        setSeoCredMessage(`SEO Limited Access updated for ID "${data.seoUsername}". Chat and Leads are blocked for this account.`);
+        setTimeout(() => setSeoCredStatus("idle"), 4500);
+      } else {
+        setSeoCredStatus("error");
+        setSeoCredMessage(data?.error || "Failed to update SEO credentials.");
+      }
+    } catch {
+      setSeoCredStatus("error");
+      setSeoCredMessage("Network error while saving SEO credentials.");
+    }
+  };
+
   const handleLogout = () => {
-    sessionStorage.removeItem("admin_authenticated");
-    localStorage.removeItem("admin_authenticated");
+    try {
+      sessionStorage.removeItem("admin_authenticated");
+      localStorage.removeItem("admin_authenticated");
+    } catch {}
+    setAuthToken("");
+    setAdminRole("full");
+    setLoggedInUsername("");
+    setLeads([]);
+    setChatSessions([]);
+    setLiveVisitorCount(0);
+    setActiveTab("dashboard");
     setIsAuthenticated(false);
   };
 
@@ -601,7 +713,7 @@ export const AdminDashboard: React.FC = () => {
     setSaveStatus("saving");
     const payload = overrideData || formData;
     try {
-      const success = await saveData(payload);
+      const success = await saveData(payload, authToken);
       if (success) {
         setSaveStatus("success");
         setSaveMessage("All changes saved successfully! Live website updated.");
@@ -668,7 +780,10 @@ export const AdminDashboard: React.FC = () => {
     try {
       await fetch("/api/chat/reply", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        },
         body: JSON.stringify({
           sessionId: targetSessionId,
           text,
@@ -1539,89 +1654,166 @@ export const AdminDashboard: React.FC = () => {
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-4 text-xs">
-            <div>
-              <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-                Username or Client Email
-              </label>
-              <input
-                type="text"
-                required
-                value={loginUsername}
-                onChange={(e) => setLoginUsername(e.target.value)}
-                placeholder="Enter username or email"
-                className="w-full border border-gray-300 rounded-lg p-3 text-sm text-navy outline-none focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1]"
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="font-bold text-gray-700 uppercase tracking-wider">
-                  Admin Password
+          {!seoSetupMode ? (
+            <form onSubmit={handleLogin} className="space-y-4 text-xs">
+              <div>
+                <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+                  Username or Client Email
                 </label>
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="text-gray-500 hover:text-navy text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
-                >
-                  {showPassword ? (
-                    <>
-                      <EyeOff className="w-3.5 h-3.5" />
-                      <span>Hide</span>
-                    </>
-                  ) : (
-                    <>
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>Show</span>
-                    </>
-                  )}
-                </button>
-              </div>
-              <div className="relative">
                 <input
-                  type={showPassword ? "text" : "password"}
+                  type="text"
                   required
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  placeholder="Enter admin password"
-                  className="w-full border border-gray-300 rounded-lg p-3 pr-10 text-sm text-navy outline-none focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1]"
+                  value={loginUsername}
+                  onChange={(e) => setLoginUsername(e.target.value)}
+                  placeholder="Enter Full Admin or SEO ID"
+                  className="w-full border border-gray-300 rounded-lg p-3 text-sm text-navy outline-none focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1]"
                 />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="font-bold text-gray-700 uppercase tracking-wider">
+                    Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="text-gray-500 hover:text-navy text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                  >
+                    {showPassword ? (
+                      <>
+                        <EyeOff className="w-3.5 h-3.5" />
+                        <span>Hide</span>
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Show</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder="Enter password"
+                    className="w-full border border-gray-300 rounded-lg p-3 pr-10 text-sm text-navy outline-none focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-navy cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 text-gray-600 text-[11px] leading-relaxed flex items-center gap-2">
+                <Lock className="w-4 h-4 text-gray-400 shrink-0" />
+                <span>Supports Full Admin access and SEO Limited access (leads and live chat hidden automatically for SEO role).</span>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loginLoading}
+                className="w-full bg-[#2271b1] hover:bg-[#135e96] disabled:opacity-50 text-white font-bold py-3 rounded-lg text-sm transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-sm"
+              >
+                <Lock className="w-4 h-4" />
+                <span>{loginLoading ? "Authenticating..." : "Log In to Dashboard"}</span>
+              </button>
+
+              {seoConfigured === false && (
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-navy cursor-pointer"
+                  onClick={() => {
+                    setSeoSetupError("");
+                    setSeoSetupMode(true);
+                  }}
+                  className="w-full text-center text-[11px] font-bold text-[#2271b1] hover:underline pt-1 cursor-pointer"
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  First-Time Setup: Create SEO Limited ID &amp; Password →
                 </button>
+              )}
+            </form>
+          ) : (
+            <form onSubmit={handleBootstrapSeo} className="space-y-4 text-xs">
+              <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 text-[11px] leading-relaxed">
+                <strong>Create SEO Limited Access:</strong> Set an ID and password for your SEO manager. Chat &amp; Form Leads will be hidden from this account.
               </div>
-            </div>
 
-            <div className="flex items-center justify-between pt-1">
-              <label className="flex items-center gap-2 cursor-pointer text-gray-600 text-xs select-none">
+              {seoSetupError && (
+                <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{seoSetupError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  SEO Login ID / Username
+                </label>
                 <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="rounded text-[#2271b1] focus:ring-0"
+                  type="text"
+                  required
+                  minLength={3}
+                  value={seoSetupUsername}
+                  onChange={(e) => setSeoSetupUsername(e.target.value)}
+                  placeholder="e.g. seo"
+                  className="w-full border border-gray-300 rounded-lg p-3 text-sm text-navy outline-none focus:border-[#2271b1]"
                 />
-                <span>Remember me on this browser</span>
-              </label>
-            </div>
+              </div>
 
-            <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 text-gray-600 text-[11px] leading-relaxed flex items-center gap-2">
-              <Lock className="w-4 h-4 text-gray-400 shrink-0" />
-              <span>Protected administration area. Enter your authorized username and password to proceed.</span>
-            </div>
+              <div>
+                <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  SEO Password (min 8 chars)
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={seoSetupPassword}
+                  onChange={(e) => setSeoSetupPassword(e.target.value)}
+                  placeholder="Create SEO password"
+                  className="w-full border border-gray-300 rounded-lg p-3 text-sm text-navy outline-none focus:border-[#2271b1]"
+                />
+              </div>
 
-            <button
-              type="submit"
-              disabled={loginLoading}
-              className="w-full bg-[#2271b1] hover:bg-[#135e96] disabled:opacity-50 text-white font-bold py-3 rounded-lg text-sm transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-sm"
-            >
-              <Lock className="w-4 h-4" />
-              <span>{loginLoading ? "Authenticating..." : "Log In to Custom Dashboard"}</span>
-            </button>
-          </form>
+              <div>
+                <label className="block font-bold text-gray-700 uppercase tracking-wider mb-1">
+                  Confirm SEO Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={seoSetupConfirm}
+                  onChange={(e) => setSeoSetupConfirm(e.target.value)}
+                  placeholder="Re-enter SEO password"
+                  className="w-full border border-gray-300 rounded-lg p-3 text-sm text-navy outline-none focus:border-[#2271b1]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={seoSetupLoading}
+                className="w-full bg-navy hover:bg-[#135e96] disabled:opacity-50 text-white font-bold py-3 rounded-lg text-sm transition-colors cursor-pointer"
+              >
+                {seoSetupLoading ? "Creating SEO Access..." : "Create SEO Access & Sign In"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSeoSetupMode(false)}
+                className="w-full text-center text-[11px] text-gray-500 hover:text-navy cursor-pointer"
+              >
+                ← Back to Sign In
+              </button>
+            </form>
+          )}
 
           <div className="text-center pt-2">
             <Link href="/" className="text-xs text-gray-400 hover:text-navy transition-colors">
@@ -1642,8 +1834,10 @@ export const AdminDashboard: React.FC = () => {
           <Link href="/" className="flex items-center gap-2 text-white hover:text-gold font-bold">
             <BookOpen className="w-4 h-4 text-gold" />
             <span className="hidden sm:inline">Beyond Book Publishing</span>
-            <span className="bg-gold/20 text-gold text-[10px] px-1.5 py-0.5 rounded uppercase font-black">
-              Custom Dashboard
+            <span className={`text-[10px] px-1.5 py-0.5 rounded uppercase font-black ${
+              adminRole === "seo" ? "bg-sky-500/20 text-sky-300" : "bg-gold/20 text-gold"
+            }`}>
+              {adminRole === "seo" ? "SEO Limited Access" : "Custom Dashboard"}
             </span>
           </Link>
           <div className="h-4 w-[1px] bg-white/20 hidden sm:block" />
@@ -1656,21 +1850,30 @@ export const AdminDashboard: React.FC = () => {
             <ExternalLink className="w-3.5 h-3.5" />
             <span className="hidden md:inline">Visit Site</span>
           </Link>
-          <button
-            onClick={handleOpenNewPost}
-            className="flex items-center gap-1 bg-white/10 hover:bg-gold hover:text-navy text-white px-2.5 py-1 rounded text-xs transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>New Post</span>
-          </button>
+          {adminRole === "full" && (
+            <button
+              onClick={handleOpenNewPost}
+              className="flex items-center gap-1 bg-white/10 hover:bg-gold hover:text-navy text-white px-2.5 py-1 rounded text-xs transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>New Post</span>
+            </button>
+          )}
         </div>
 
         <div className="flex items-center gap-3 text-xs">
-          {/* Live Visitor Indicator */}
-          <span className="hidden md:flex items-center gap-1.5 bg-green-950/60 text-green-300 border border-green-700/50 px-2 py-0.5 rounded-full text-[11px] font-bold">
-            <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-            <span>{liveVisitorCount} Live Online</span>
-          </span>
+          {/* Live Visitor Indicator (Full Admin Only) */}
+          {adminRole === "full" && (
+            <span className="hidden md:flex items-center gap-1.5 bg-green-950/60 text-green-300 border border-green-700/50 px-2 py-0.5 rounded-full text-[11px] font-bold">
+              <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+              <span>{liveVisitorCount} Live Online</span>
+            </span>
+          )}
+          {adminRole === "seo" && loggedInUsername && (
+            <span className="hidden md:inline text-[11px] text-sky-300 font-semibold">
+              Signed in: {loggedInUsername} (SEO)
+            </span>
+          )}
 
           {/* Firebase Firestore Cloud Database Live Indicator */}
           {dbConnected ? (
@@ -1761,22 +1964,22 @@ export const AdminDashboard: React.FC = () => {
         <aside className="w-full md:w-60 bg-[#1d2327] text-[#a7aaad] flex-shrink-0 flex md:flex-col justify-between border-r border-[#2c3338]">
           <div className="py-2 w-full flex md:flex-col overflow-x-auto md:overflow-visible">
             {[
-              { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard className="w-4 h-4" /> },
-              { id: "posts", label: "Blog Posts", icon: <FileText className="w-4 h-4" />, badge: allBlogsList.length },
+              { id: "dashboard", label: adminRole === "seo" ? "SEO Dashboard" : "Dashboard", icon: <LayoutDashboard className="w-4 h-4" /> },
+              { id: "posts", label: "Blog Posts", icon: <FileText className="w-4 h-4" />, badge: allBlogsList.length, fullOnly: true },
               { id: "services", label: "Services (15 Pages)", icon: <Wrench className="w-4 h-4" />, badge: allServicesList.length },
               { id: "pages", label: "Pages & Copy", icon: <Layers className="w-4 h-4" /> },
               { id: "header_branding", label: "Header & Branding", icon: <Sliders className="w-4 h-4" /> },
-              { id: "live_chat", label: "Live Messenger", icon: <MessageSquare className="w-4 h-4" />, badge: liveVisitorCount },
-              { id: "pricing", label: "Pricing Packages", icon: <Tag className="w-4 h-4" /> },
-              { id: "testimonials", label: "Testimonials", icon: <Star className="w-4 h-4" />, badge: formData.testimonials?.length },
+              { id: "live_chat", label: "Live Messenger", icon: <MessageSquare className="w-4 h-4" />, badge: liveVisitorCount, fullOnly: true },
+              { id: "pricing", label: "Pricing Packages", icon: <Tag className="w-4 h-4" />, fullOnly: true },
+              { id: "testimonials", label: "Testimonials", icon: <Star className="w-4 h-4" />, badge: formData.testimonials?.length, fullOnly: true },
               { id: "portfolio", label: "Portfolio Books", icon: <BookOpen className="w-4 h-4" />, badge: formData.portfolioBooks?.length },
               { id: "media", label: "Media & Images", icon: <ImageIcon className="w-4 h-4" /> },
               { id: "seo", label: "SEO & Indexation", icon: <Search className="w-4 h-4" />, badge: formData.global_noindex !== false ? "NOINDEX" : undefined },
-              { id: "contact", label: "Contact Details", icon: <Phone className="w-4 h-4" /> },
-              { id: "leads", label: "Form Inquiries", icon: <Users className="w-4 h-4" />, badge: leads?.length },
-              { id: "hosting", label: "Hosting & Server", icon: <Server className="w-4 h-4" />, badge: hostingStats?.daysRemaining ? `${hostingStats.daysRemaining}d` : "364 Days" },
-              { id: "tools", label: "Security & Tools", icon: <Database className="w-4 h-4" /> },
-            ].map((menu) => {
+              { id: "contact", label: "Contact Details", icon: <Phone className="w-4 h-4" />, fullOnly: true },
+              { id: "leads", label: "Form Inquiries", icon: <Users className="w-4 h-4" />, badge: leads?.length, fullOnly: true },
+              { id: "hosting", label: "Hosting & Server", icon: <Server className="w-4 h-4" />, badge: hostingStats?.daysRemaining ? `${hostingStats.daysRemaining}d` : "364 Days", fullOnly: true },
+              { id: "tools", label: "Security & Tools", icon: <Database className="w-4 h-4" />, fullOnly: true },
+            ].filter((menu) => adminRole === "full" || !menu.fullOnly).map((menu) => {
               const active = activeTab === menu.id;
               return (
                 <button
@@ -1813,7 +2016,7 @@ export const AdminDashboard: React.FC = () => {
 
           <div className="p-4 border-t border-[#2c3338] hidden md:block text-[11px] text-gray-400">
             <p className="font-semibold text-gray-300">Beyond Book Publishing</p>
-            <p className="text-[10px]">Client Content CMS v3.2</p>
+            <p className="text-[10px]">{adminRole === "seo" ? "SEO Limited CMS View" : "Client Content CMS v3.2"}</p>
           </div>
         </aside>
 
@@ -1838,20 +2041,24 @@ export const AdminDashboard: React.FC = () => {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200">
                 <div>
                   <h1 className="text-2xl md:text-3xl font-serif font-black text-navy">
-                    Website Management Dashboard
+                    {adminRole === "seo" ? "SEO Management Dashboard" : "Website Management Dashboard"}
                   </h1>
                   <p className="text-gray-500 text-xs md:text-sm mt-1">
-                    Manage all 15 service detail pages, images with alt tags, live chat visitors, SEO options, and customer leads.
+                    {adminRole === "seo"
+                      ? "Manage SEO meta titles, descriptions, robots.txt, sitemaps, schema markup, image alt tags, and page copy."
+                      : "Manage all 15 service detail pages, images with alt tags, live chat visitors, SEO options, and customer leads."}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button
-                    onClick={handleOpenNewPost}
-                    className="bg-[#2271b1] hover:bg-[#135e96] text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Create Blog Post</span>
-                  </button>
+                  {adminRole === "full" && (
+                    <button
+                      onClick={handleOpenNewPost}
+                      className="bg-[#2271b1] hover:bg-[#135e96] text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Create Blog Post</span>
+                    </button>
+                  )}
                   <Link
                     href="/"
                     target="_blank"
@@ -1864,79 +2071,129 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               {/* Metric Cards */}
-              <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-                <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs space-y-1">
-                  <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Live Visitors</span>
-                  <div className="text-3xl font-serif font-black text-green-600 flex items-center gap-2">
-                    <span>{liveVisitorCount}</span>
-                    <span className="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse" />
+              <div className={`grid grid-cols-2 ${adminRole === "seo" ? "lg:grid-cols-4" : "lg:grid-cols-5"} gap-4`}>
+                {adminRole === "full" && (
+                  <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs space-y-1">
+                    <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Live Visitors</span>
+                    <div className="text-3xl font-serif font-black text-green-600 flex items-center gap-2">
+                      <span>{liveVisitorCount}</span>
+                      <span className="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse" />
+                    </div>
+                    <span className="text-[11px] text-green-700 font-semibold">Active in Messenger</span>
                   </div>
-                  <span className="text-[11px] text-green-700 font-semibold">Active in Messenger</span>
-                </div>
+                )}
                 <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs space-y-1">
-                  <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Services (15 Pages)</span>
-                  <div className="text-3xl font-serif font-black text-navy">{formData.services?.length || 15}</div>
-                  <span className="text-[11px] text-blue-600 font-semibold">Full Detail Editing Ready</span>
+                  <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Services</span>
+                  <div className="text-3xl font-serif font-black text-navy">{formData.services?.length || 13}</div>
+                  <span className="text-[11px] text-blue-600 font-semibold">SEO &amp; Copy Editing Ready</span>
                 </div>
-                <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs space-y-1">
-                  <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Form Inquiries</span>
-                  <div className="text-3xl font-serif font-black text-navy">{leads?.length || 0}</div>
-                  <span className="text-[11px] text-gold font-semibold">Captured Author Leads</span>
-                </div>
-                <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs space-y-1">
-                  <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Published Blogs</span>
-                  <div className="text-3xl font-serif font-black text-navy">{formData.blogs?.length || 0}</div>
-                  <span className="text-[11px] text-gray-500 font-semibold">Guides with Schema.org</span>
-                </div>
-                <div 
-                  onClick={() => {
-                    setActiveTab("hosting");
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                  className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs space-y-1 cursor-pointer hover:border-[#2271b1] transition-all col-span-2 lg:col-span-1"
-                  title="Click to view Hosting details"
-                >
-                  <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Hosting Active</span>
-                  <div className="text-3xl font-serif font-black text-navy flex items-baseline gap-1">
-                    <span>{hostingStats?.daysRemaining ?? 364}</span>
-                    <span className="text-xs font-sans text-gray-500 font-normal">Days</span>
+                {adminRole === "full" && (
+                  <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs space-y-1">
+                    <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Form Inquiries</span>
+                    <div className="text-3xl font-serif font-black text-navy">{leads?.length || 0}</div>
+                    <span className="text-[11px] text-gold font-semibold">Captured Author Leads</span>
                   </div>
-                  <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
-                    <CheckCircle className="w-3 h-3" /> 100 GB &bull; Unlimited BW
-                  </span>
+                )}
+                {adminRole === "seo" && (
+                  <div
+                    onClick={() => setActiveTab("seo")}
+                    className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs space-y-1 cursor-pointer hover:border-[#2271b1]"
+                  >
+                    <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Index Status</span>
+                    <div className={`text-2xl font-serif font-black ${formData.global_noindex !== false ? "text-amber-600" : "text-green-600"}`}>
+                      {formData.global_noindex !== false ? "NOINDEX" : "INDEXABLE"}
+                    </div>
+                    <span className="text-[11px] text-gray-500 font-semibold">Click to configure</span>
+                  </div>
+                )}
+                <div className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs space-y-1">
+                  <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Portfolio Books</span>
+                  <div className="text-3xl font-serif font-black text-navy">{formData.portfolioBooks?.length || 0}</div>
+                  <span className="text-[11px] text-gray-500 font-semibold">Alt Tags &amp; Metadata</span>
                 </div>
+                {adminRole === "full" ? (
+                  <div 
+                    onClick={() => {
+                      setActiveTab("hosting");
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs space-y-1 cursor-pointer hover:border-[#2271b1] transition-all col-span-2 lg:col-span-1"
+                    title="Click to view Hosting details"
+                  >
+                    <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Hosting Active</span>
+                    <div className="text-3xl font-serif font-black text-navy flex items-baseline gap-1">
+                      <span>{hostingStats?.daysRemaining ?? 364}</span>
+                      <span className="text-xs font-sans text-gray-500 font-normal">Days</span>
+                    </div>
+                    <span className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1">
+                      <CheckCircle className="w-3 h-3" /> 100 GB &bull; Unlimited BW
+                    </span>
+                  </div>
+                ) : (
+                  <div
+                    onClick={() => setActiveTab("pages")}
+                    className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs space-y-1 cursor-pointer hover:border-[#2271b1]"
+                  >
+                    <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Access Level</span>
+                    <div className="text-xl font-serif font-black text-[#2271b1] pt-1">SEO Team</div>
+                    <span className="text-[11px] text-gray-500 font-semibold">Leads &amp; Chat Restricted</span>
+                  </div>
+                )}
               </div>
 
               {/* Quick Navigation Cards */}
               <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-                <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-xs space-y-4">
-                  <h3 className="font-serif font-bold text-navy text-base flex items-center gap-2">
-                    <Server className="w-5 h-5 text-gold" />
-                    <span>Hosting &amp; Server</span>
-                  </h3>
-                  <p className="text-xs text-gray-600 leading-relaxed">
-                    100 GB SSD storage, unmetered bandwidth, and 1-year hosting active until Oct 12, 2027.
-                  </p>
-                  <div className="pt-1">
-                    <button
-                      onClick={() => {
-                        setActiveTab("hosting");
-                        window.scrollTo({ top: 0, behavior: "smooth" });
-                      }}
-                      className="bg-navy hover:bg-gold text-white hover:text-navy text-xs font-bold px-3.5 py-1.5 rounded-lg transition-colors cursor-pointer"
-                    >
-                      View Hosting ({hostingStats?.daysRemaining ?? 364}d left)
-                    </button>
+                {adminRole === "full" ? (
+                  <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-xs space-y-4">
+                    <h3 className="font-serif font-bold text-navy text-base flex items-center gap-2">
+                      <Server className="w-5 h-5 text-gold" />
+                      <span>Hosting &amp; Server</span>
+                    </h3>
+                    <p className="text-xs text-gray-600 leading-relaxed">
+                      100 GB SSD storage, unmetered bandwidth, and 1-year hosting active until Oct 12, 2027.
+                    </p>
+                    <div className="pt-1">
+                      <button
+                        onClick={() => {
+                          setActiveTab("hosting");
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        className="bg-navy hover:bg-gold text-white hover:text-navy text-xs font-bold px-3.5 py-1.5 rounded-lg transition-colors cursor-pointer"
+                      >
+                        View Hosting ({hostingStats?.daysRemaining ?? 364}d left)
+                      </button>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-xs space-y-4">
+                    <h3 className="font-serif font-bold text-navy text-base flex items-center gap-2">
+                      <Search className="w-5 h-5 text-gold" />
+                      <span>SEO &amp; Indexation</span>
+                    </h3>
+                    <p className="text-xs text-gray-600 leading-relaxed">
+                      Edit meta titles, descriptions, robots.txt, XML sitemap, and Schema.org markup for every page.
+                    </p>
+                    <div className="pt-1">
+                      <button
+                        onClick={() => {
+                          setActiveTab("seo");
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        className="bg-navy hover:bg-gold text-white hover:text-navy text-xs font-bold px-3.5 py-1.5 rounded-lg transition-colors cursor-pointer"
+                      >
+                        Open SEO Manager
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-xs space-y-4">
                   <h3 className="font-serif font-bold text-navy text-base flex items-center gap-2">
                     <Wrench className="w-5 h-5 text-gold" />
-                    <span>Edit 15 Services</span>
+                    <span>Edit Services</span>
                   </h3>
                   <p className="text-xs text-gray-600 leading-relaxed">
-                    Edit benefits, process blueprints, case examples, FAQs, and image alt tags for every publishing service page.
+                    Edit benefits, process blueprints, FAQs, meta tags, and image alt tags for every publishing service page.
                   </p>
                   <div className="pt-1">
                     <button
@@ -1951,26 +2208,49 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-xs space-y-4">
-                  <h3 className="font-serif font-bold text-navy text-base flex items-center gap-2">
-                    <MessageSquare className="w-5 h-5 text-green-600" />
-                    <span>Live Visitor Messenger</span>
-                  </h3>
-                  <p className="text-xs text-gray-600 leading-relaxed">
-                    Chat directly with online website visitors in real-time. Respond to book inquiries and quotation requests.
-                  </p>
-                  <div className="pt-1">
-                    <button
-                      onClick={() => {
-                        setActiveTab("live_chat");
-                        window.scrollTo({ top: 0, behavior: "smooth" });
-                      }}
-                      className="bg-green-700 hover:bg-green-800 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg transition-colors cursor-pointer"
-                    >
-                      Open Live Chat ({liveVisitorCount} Online)
-                    </button>
+                {adminRole === "full" ? (
+                  <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-xs space-y-4">
+                    <h3 className="font-serif font-bold text-navy text-base flex items-center gap-2">
+                      <MessageSquare className="w-5 h-5 text-green-600" />
+                      <span>Live Visitor Messenger</span>
+                    </h3>
+                    <p className="text-xs text-gray-600 leading-relaxed">
+                      Chat directly with online website visitors in real-time. Respond to book inquiries and quotation requests.
+                    </p>
+                    <div className="pt-1">
+                      <button
+                        onClick={() => {
+                          setActiveTab("live_chat");
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        className="bg-green-700 hover:bg-green-800 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg transition-colors cursor-pointer"
+                      >
+                        Open Live Chat ({liveVisitorCount} Online)
+                      </button>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-xs space-y-4">
+                    <h3 className="font-serif font-bold text-navy text-base flex items-center gap-2">
+                      <Layers className="w-5 h-5 text-gold" />
+                      <span>Pages &amp; On-Page Copy</span>
+                    </h3>
+                    <p className="text-xs text-gray-600 leading-relaxed">
+                      Update H1 headings, page content, and image alt text across Home, About, and custom pages.
+                    </p>
+                    <div className="pt-1">
+                      <button
+                        onClick={() => {
+                          setActiveTab("pages");
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        className="bg-navy hover:bg-gold text-white hover:text-navy text-xs font-bold px-3.5 py-1.5 rounded-lg transition-colors cursor-pointer"
+                      >
+                        Edit Pages &amp; Copy
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-xs space-y-4">
                   <h3 className="font-serif font-bold text-navy text-base flex items-center gap-2">
@@ -1978,7 +2258,7 @@ export const AdminDashboard: React.FC = () => {
                     <span>Header, Logo &amp; Favicon</span>
                   </h3>
                   <p className="text-xs text-gray-600 leading-relaxed">
-                    Upload your custom logo image, change favicon icon, edit phone number, and customize top navigation menu links.
+                    Upload your custom logo image, change favicon icon, and customize top navigation menu links.
                   </p>
                   <div className="pt-1">
                     <button
@@ -1996,8 +2276,8 @@ export const AdminDashboard: React.FC = () => {
             </div>
           )}
 
-          {/* ================= TAB: BLOG POSTS MANAGER ================= */}
-          {activeTab === "posts" && (
+          {/* ================= TAB: BLOG POSTS MANAGER (Full Admin Only) ================= */}
+          {activeTab === "posts" && adminRole === "full" && (
             <div className="space-y-6 animate-fade-in">
               {editingPost ? (
                 /* Post Editor Form */
@@ -2544,8 +2824,8 @@ export const AdminDashboard: React.FC = () => {
             </div>
           )}
 
-          {/* ================= TAB: LIVE CHAT & MESSENGER ================= */}
-          {activeTab === "live_chat" && (
+          {/* ================= TAB: LIVE CHAT & MESSENGER (Full Admin Only) ================= */}
+          {activeTab === "live_chat" && adminRole === "full" && (
             <div className="space-y-6 animate-fade-in">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200">
                 <div>
@@ -5512,8 +5792,8 @@ export const AdminDashboard: React.FC = () => {
             </div>
           )}
 
-          {/* ================= TAB: PRICING PACKAGES ================= */}
-          {activeTab === "pricing" && (
+          {/* ================= TAB: PRICING PACKAGES (Full Admin Only) ================= */}
+          {activeTab === "pricing" && adminRole === "full" && (
             <div className="space-y-6 animate-fade-in">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200">
                 <div>
@@ -5613,8 +5893,8 @@ export const AdminDashboard: React.FC = () => {
             </div>
           )}
 
-          {/* ================= TAB: TESTIMONIALS MANAGER ================= */}
-          {activeTab === "testimonials" && (
+          {/* ================= TAB: TESTIMONIALS MANAGER (Full Admin Only) ================= */}
+          {activeTab === "testimonials" && adminRole === "full" && (
             <div className="space-y-6 animate-fade-in">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200">
                 <div>
@@ -7287,8 +7567,8 @@ export const AdminDashboard: React.FC = () => {
             </div>
           )}
 
-          {/* ================= TAB: CONTACT COORDINATES ================= */}
-          {activeTab === "contact" && (
+          {/* ================= TAB: CONTACT COORDINATES (Full Admin Only) ================= */}
+          {activeTab === "contact" && adminRole === "full" && (
             <div className="space-y-6 animate-fade-in">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200">
                 <div>
@@ -7394,8 +7674,8 @@ export const AdminDashboard: React.FC = () => {
             </div>
           )}
 
-          {/* ================= TAB: LEADS / INQUIRIES ================= */}
-          {activeTab === "leads" && (
+          {/* ================= TAB: LEADS / INQUIRIES (Full Admin Only) ================= */}
+          {activeTab === "leads" && adminRole === "full" && (
             <div className="space-y-6 animate-fade-in">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200">
                 <div>
@@ -7484,8 +7764,8 @@ export const AdminDashboard: React.FC = () => {
             </div>
           )}
 
-          {/* ================= TAB: HOSTING & SERVER INFRASTRUCTURE ================= */}
-          {activeTab === "hosting" && (
+          {/* ================= TAB: HOSTING & SERVER INFRASTRUCTURE (Full Admin Only) ================= */}
+          {activeTab === "hosting" && adminRole === "full" && (
             <div className="space-y-6 animate-fade-in">
               {/* Header Title & Actions */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200">
@@ -8010,50 +8290,127 @@ export const AdminDashboard: React.FC = () => {
             </div>
           )}
 
-          {/* ================= TAB: SECURITY & TOOLS ================= */}
-          {activeTab === "tools" && (
+          {/* ================= TAB: SECURITY & TOOLS (Full Admin Only) ================= */}
+          {activeTab === "tools" && adminRole === "full" && (
             <div className="space-y-6 animate-fade-in">
               <div className="pb-4 border-b border-gray-200">
                 <h1 className="text-2xl font-serif font-black text-navy">Admin Security &amp; Tools</h1>
                 <p className="text-gray-500 text-xs mt-1">
-                  Change administrator password, download complete website backups, or restore defaults.
+                  Manage Full Admin and SEO Limited Access credentials, download backups, or restore defaults.
                 </p>
               </div>
 
-              {/* Password Change Card */}
-              <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-xs space-y-4 max-w-xl text-xs">
-                <div className="flex items-center gap-2 border-b border-gray-200 pb-2">
-                  <Lock className="w-4 h-4 text-gold" />
-                  <h3 className="font-serif font-bold text-navy text-sm">Change Admin Password &amp; Username</h3>
+              <div className="grid md:grid-cols-2 gap-6">
+                {/* Full Admin Password Change Card */}
+                <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-xs space-y-4 text-xs">
+                  <div className="flex items-center gap-2 border-b border-gray-200 pb-2">
+                    <Lock className="w-4 h-4 text-gold" />
+                    <h3 className="font-serif font-bold text-navy text-sm">Full Admin Username &amp; Password</h3>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">Full Admin Username</label>
+                      <input
+                        type="text"
+                        value={formData.admin_username || "admin"}
+                        onChange={(e) => updateField("admin_username", e.target.value)}
+                        className="w-full bg-gray-50 border border-gray-300 rounded p-2 font-bold text-navy outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">New Full Admin Password</label>
+                      <input
+                        type="password"
+                        value={newAdminPassword}
+                        placeholder="Leave blank to keep current password"
+                        onChange={(e) => setNewAdminPassword(e.target.value)}
+                        className="w-full bg-gray-50 border border-gray-300 rounded p-2 font-mono outline-none text-navy"
+                      />
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        const updated = {
+                          ...formData,
+                          ...(newAdminPassword.trim() ? { admin_password: newAdminPassword.trim() } : {}),
+                        };
+                        if (!newAdminPassword.trim()) {
+                          delete (updated as any).admin_password;
+                        }
+                        handleSaveAll(updated);
+                        setNewAdminPassword("");
+                      }}
+                      className="bg-[#2271b1] hover:bg-[#135e96] text-white font-bold px-4 py-2 rounded text-xs transition-colors cursor-pointer"
+                    >
+                      Save Full Admin Credentials
+                    </button>
+                  </div>
                 </div>
 
-                <div className="space-y-3">
-                  <div>
-                    <label className="block font-bold text-gray-700 mb-1">Admin Username</label>
-                    <input
-                      type="text"
-                      value={formData.admin_username || "admin"}
-                      onChange={(e) => updateField("admin_username", e.target.value)}
-                      className="w-full bg-gray-50 border border-gray-300 rounded p-2 font-bold text-navy outline-none"
-                    />
+                {/* SEO Limited Account Management Card */}
+                <div className="bg-white p-6 rounded-xl border border-sky-200 shadow-xs space-y-4 text-xs">
+                  <div className="flex items-center justify-between border-b border-gray-200 pb-2">
+                    <div className="flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-sky-600" />
+                      <h3 className="font-serif font-bold text-navy text-sm">SEO Limited Access (No Chat / No Leads)</h3>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      seoConfigured ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
+                    }`}>
+                      {seoConfigured ? "Active" : "Not Set"}
+                    </span>
                   </div>
 
-                  <div>
-                    <label className="block font-bold text-gray-700 mb-1">Admin Password</label>
-                    <input
-                      type="text"
-                      value={formData.admin_password || "RRAdmin786110@seo"}
-                      onChange={(e) => updateField("admin_password", e.target.value)}
-                      className="w-full bg-gray-50 border border-gray-300 rounded p-2 font-mono outline-none text-navy"
-                    />
-                  </div>
+                  <p className="text-[11px] text-gray-600 leading-relaxed">
+                    Create or update the separate login ID and password for your SEO team. When signed in with this account, <strong>Form Inquiries (Leads)</strong>, <strong>Live Messenger (Chat)</strong>, <strong>Hosting</strong>, and <strong>Security &amp; Tools</strong> remain completely hidden and blocked.
+                  </p>
 
-                  <button
-                    onClick={() => handleSaveAll()}
-                    className="bg-[#2271b1] hover:bg-[#135e96] text-white font-bold px-4 py-2 rounded text-xs transition-colors cursor-pointer"
-                  >
-                    Save New Password
-                  </button>
+                  {seoCredMessage && (
+                    <div className={`p-2.5 rounded border text-[11px] ${
+                      seoCredStatus === "error"
+                        ? "bg-red-50 border-red-200 text-red-700"
+                        : "bg-emerald-50 border-emerald-200 text-emerald-800"
+                    }`}>
+                      {seoCredMessage}
+                    </div>
+                  )}
+
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">SEO Login ID / Username</label>
+                      <input
+                        type="text"
+                        value={seoCredUsername}
+                        onChange={(e) => setSeoCredUsername(e.target.value)}
+                        placeholder="e.g. seo"
+                        className="w-full bg-gray-50 border border-gray-300 rounded p-2 font-bold text-navy outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-gray-700 mb-1">
+                        {seoConfigured ? "New SEO Password (leave blank to keep current)" : "SEO Password (min 8 characters)"}
+                      </label>
+                      <input
+                        type="password"
+                        value={seoCredPassword}
+                        onChange={(e) => setSeoCredPassword(e.target.value)}
+                        placeholder={seoConfigured ? "Enter new password to reset" : "Set SEO password (min 8 chars)"}
+                        className="w-full bg-gray-50 border border-gray-300 rounded p-2 font-mono outline-none text-navy"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleSaveSeoCredentials}
+                      disabled={seoCredStatus === "saving"}
+                      className="bg-navy hover:bg-gold text-white hover:text-navy font-bold px-4 py-2 rounded text-xs transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {seoCredStatus === "saving" ? "Saving SEO Access..." : "Save SEO ID & Password"}
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -8094,7 +8451,7 @@ export const AdminDashboard: React.FC = () => {
                   <button
                     onClick={async () => {
                       if (window.confirm("Are you sure you want to reset everything back to default factory settings?")) {
-                        await resetToDefaults();
+                        await resetToDefaults(authToken);
                         alert("Reset complete!");
                       }
                     }}
