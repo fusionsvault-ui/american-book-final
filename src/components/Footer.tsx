@@ -58,45 +58,7 @@ export const Footer: React.FC = () => {
                 "Beyond Book Publishing (BeyondBookpublishing.com) is an author-first publishing house. Providing professional ghostwriting, editing, cover design, and global distribution. Retain 100% of your royalties and copyright."}
             </p>
 
-            {/* Social Media Links */}
-            <div className="flex gap-3">
-              <a
-                href={cms.facebook_url || "https://facebook.com/BeyondBookPublishing"}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-gold hover:text-navy transition-colors"
-                aria-label="Beyond Book Publishing Facebook"
-              >
-                <Facebook className="w-4 h-4" />
-              </a>
-              <a
-                href={cms.twitter_url || "https://twitter.com/BeyondBookPub"}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-gold hover:text-navy transition-colors"
-                aria-label="Beyond Book Publishing Twitter / X"
-              >
-                <Twitter className="w-4 h-4" />
-              </a>
-              <a
-                href={cms.instagram_url || "https://instagram.com/beyondbookpublishing"}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-gold hover:text-navy transition-colors"
-                aria-label="Beyond Book Publishing Instagram"
-              >
-                <Instagram className="w-4 h-4" />
-              </a>
-              <a
-                href={cms.linkedin_url || "https://linkedin.com/company/beyond-book-publishing"}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center hover:bg-gold hover:text-navy transition-colors"
-                aria-label="Beyond Book Publishing LinkedIn"
-              >
-                <Linkedin className="w-4 h-4" />
-              </a>
-            </div>
+
           </div>
 
           {/* Column 2: Publishing Services */}

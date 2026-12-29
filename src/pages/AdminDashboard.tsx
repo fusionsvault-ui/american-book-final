@@ -1889,7 +1889,7 @@ export const AdminDashboard: React.FC = () => {
                   required
                   value={loginUsername}
                   onChange={(e) => setLoginUsername(e.target.value)}
-                  placeholder="Enter Full Admin or SEO ID"
+                  placeholder="Enter username or email"
                   className="w-full border border-gray-300 rounded-lg p-3 text-sm text-navy outline-none focus:border-[#2271b1] focus:ring-1 focus:ring-[#2271b1]"
                 />
               </div>
@@ -1938,7 +1938,7 @@ export const AdminDashboard: React.FC = () => {
 
               <div className="p-3 bg-gray-50 rounded-lg border border-gray-200 text-gray-600 text-[11px] leading-relaxed flex items-center gap-2">
                 <Lock className="w-4 h-4 text-gray-400 shrink-0" />
-                <span>Supports Full Admin access and SEO Limited access (leads and live chat hidden automatically for SEO role).</span>
+                <span>Protected administration area. Enter your authorized username and password to proceed.</span>
               </div>
 
               <button
@@ -1947,7 +1947,7 @@ export const AdminDashboard: React.FC = () => {
                 className="w-full bg-[#2271b1] hover:bg-[#135e96] disabled:opacity-50 text-white font-bold py-3 rounded-lg text-sm transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-sm"
               >
                 <Lock className="w-4 h-4" />
-                <span>{loginLoading ? "Authenticating..." : "Log In to Dashboard"}</span>
+                <span>{loginLoading ? "Authenticating..." : "Log In to Custom Dashboard"}</span>
               </button>
 
               {seoConfigured === false && (
@@ -1959,14 +1959,14 @@ export const AdminDashboard: React.FC = () => {
                   }}
                   className="w-full text-center text-[11px] font-bold text-[#2271b1] hover:underline pt-1 cursor-pointer"
                 >
-                  First-Time Setup: Create SEO Limited ID &amp; Password →
+                  Create SEO Account ID &amp; Password →
                 </button>
               )}
             </form>
           ) : (
             <form onSubmit={handleBootstrapSeo} className="space-y-4 text-xs">
               <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 text-[11px] leading-relaxed">
-                <strong>Create SEO Limited Access:</strong> Set an ID and password for your SEO manager. Chat &amp; Form Leads will be hidden from this account.
+                <strong>Create SEO Account:</strong> Set an ID and password for managing SEO settings, sitemaps, and page metadata.
               </div>
 
               {seoSetupError && (
@@ -2058,10 +2058,8 @@ export const AdminDashboard: React.FC = () => {
           <Link href="/" className="flex items-center gap-2 text-white hover:text-gold font-bold">
             <BookOpen className="w-4 h-4 text-gold" />
             <span className="hidden sm:inline">Beyond Book Publishing</span>
-            <span className={`text-[10px] px-1.5 py-0.5 rounded uppercase font-black ${
-              adminRole === "seo" ? "bg-sky-500/20 text-sky-300" : "bg-gold/20 text-gold"
-            }`}>
-              {adminRole === "seo" ? "SEO Limited Access" : "Custom Dashboard"}
+            <span className="bg-gold/20 text-gold text-[10px] px-1.5 py-0.5 rounded uppercase font-black">
+              Custom Dashboard
             </span>
           </Link>
           <div className="h-4 w-[1px] bg-white/20 hidden sm:block" />
@@ -2094,8 +2092,8 @@ export const AdminDashboard: React.FC = () => {
             </span>
           )}
           {adminRole === "seo" && loggedInUsername && (
-            <span className="hidden md:inline text-[11px] text-sky-300 font-semibold">
-              Signed in: {loggedInUsername} (SEO)
+            <span className="hidden md:inline text-[11px] text-gray-300 font-semibold">
+              {loggedInUsername}
             </span>
           )}
 
@@ -2240,7 +2238,7 @@ export const AdminDashboard: React.FC = () => {
 
           <div className="p-4 border-t border-[#2c3338] hidden md:block text-[11px] text-gray-400">
             <p className="font-semibold text-gray-300">Beyond Book Publishing</p>
-            <p className="text-[10px]">{adminRole === "seo" ? "SEO Limited CMS View" : "Client Content CMS v3.2"}</p>
+            <p className="text-[10px]">Client Content CMS v3.2</p>
           </div>
         </aside>
 
@@ -2358,9 +2356,9 @@ export const AdminDashboard: React.FC = () => {
                     onClick={() => setActiveTab("pages")}
                     className="bg-white p-5 rounded-xl border border-gray-200 shadow-xs space-y-1 cursor-pointer hover:border-[#2271b1]"
                   >
-                    <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Access Level</span>
-                    <div className="text-xl font-serif font-black text-[#2271b1] pt-1">SEO Team</div>
-                    <span className="text-[11px] text-gray-500 font-semibold">Leads &amp; Chat Restricted</span>
+                    <span className="text-xs text-gray-400 font-bold uppercase tracking-wider">Pages &amp; Copy</span>
+                    <div className="text-2xl font-serif font-black text-navy pt-1">Active</div>
+                    <span className="text-[11px] text-blue-600 font-semibold">Edit H1 &amp; Page Content</span>
                   </div>
                 )}
               </div>

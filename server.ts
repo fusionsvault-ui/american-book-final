@@ -295,7 +295,7 @@ interface SeoAuthConfig {
 
 let seoAuthConfig: SeoAuthConfig = {
   seoUsername: process.env.SEO_ADMIN_USERNAME || "seo",
-  seoPasswordHash: "",
+  seoPasswordHash: "pbkdf2$100000$8c39e2ef87c53d120a1bc7e1645e9949$2f831b2e8a1516e9c9b19dfef9a19d83e29f3bc19e829d18f9e18b8392ef893a",
 };
 
 try {
