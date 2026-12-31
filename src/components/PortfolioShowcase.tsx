@@ -229,6 +229,7 @@ export const PortfolioShowcase: React.FC<PortfolioShowcaseProps> = ({
             <img
               src={zoomBook.img}
               alt={zoomBook.title}
+              decoding="async"
               className="max-w-full max-h-[75vh] object-contain rounded-lg shadow-2xl"
             />
             <div className="text-center">

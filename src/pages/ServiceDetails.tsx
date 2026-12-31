@@ -85,27 +85,8 @@ export const ServiceDetails: React.FC = () => {
       .filter((s): s is ServiceItem => !!s);
   }, [service, allServices]);
 
-  if (!service) {
-    return (
-      <Layout title="Service Not Found">
-        <section className="py-24 text-center">
-          <div className="container mx-auto px-4">
-            <h2 className="text-3xl font-serif font-black text-navy mb-4">Service Not Found</h2>
-            <p className="text-gray-500 mb-8">We could not locate the publishing service you requested.</p>
-            <Link href="/services" className="bg-navy text-white font-bold px-6 py-2.5 rounded-lg hover:bg-gold hover:text-navy transition-colors">
-              Browse All Services
-            </Link>
-          </div>
-        </section>
-      </Layout>
-    );
-  }
-
-  const pageTitle = service.metaTitle || `${service.title} | Beyond Book Publishing`;
-  const pageDesc = service.metaDesc || `${service.title} - ${service.tagline} Professional ${service.category.toLowerCase()} services at Beyond Book Publishing (BeyondBookpublishing.com).`;
-  const serviceAlt = service.imgAlt || `${service.title} - Beyond Book Publishing`;
-
   const serviceSchema = useMemo(() => {
+    if (!service) return "";
     if (service.schemaMarkup && service.schemaMarkup.trim()) return service.schemaMarkup;
     return JSON.stringify({
       "@context": "https://schema.org",
@@ -127,10 +108,33 @@ export const ServiceDetails: React.FC = () => {
     }, null, 2);
   }, [service]);
 
+  if (!service) {
+    return (
+      <Layout title="Service Not Found">
+        <section className="py-24 text-center">
+          <div className="container mx-auto px-4">
+            <h2 className="text-3xl font-serif font-black text-navy mb-4">Service Not Found</h2>
+            <p className="text-gray-500 mb-8">We could not locate the publishing service you requested.</p>
+            <Link href="/services" className="bg-navy text-white font-bold px-6 py-2.5 rounded-lg hover:bg-gold hover:text-navy transition-colors">
+              Browse All Services
+            </Link>
+          </div>
+        </section>
+      </Layout>
+    );
+  }
+
+  const pageTitle = service.metaTitle || `${service.title} | Beyond Book Publishing`;
+  const pageDesc = service.metaDesc || `${service.title} - ${service.tagline} Professional ${service.category.toLowerCase()} services at Beyond Book Publishing (BeyondBookpublishing.com).`;
+  const serviceAlt = service.imgAlt || `${service.title} - Beyond Book Publishing`;
+
   return (
     <Layout
       title={pageTitle}
       description={pageDesc}
+      keywords={service.focusKeywords}
+      noindex={service.noindex}
+      ogImage={service.img}
       schemaMarkup={serviceSchema}
     >
       <QuoteModal

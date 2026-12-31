@@ -5,6 +5,7 @@ import { Layout } from "../components/Layout";
 import { submitLead } from "../lib/leads";
 import { BookCarousel } from "../components/BookCarousel";
 import { GenreSection } from "../components/GenreSection";
+import { ExtraPageContent } from "../components/ExtraPageContent";
 const QuoteModal = React.lazy(() => import("../components/QuoteModal").then(m => ({ default: m.QuoteModal })));
 import { SERVICES } from "../data/servicesData";
 import { HOME_EDITORIAL_DATA } from "../data/homeEditorialData";
@@ -200,7 +201,7 @@ export const Home: React.FC = () => {
               
               {/* Call and Quote CTAs */}
               <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-                {cms.header_show_phone === true && (cms.header_phone?.trim() || heroData.phone) ? (
+                {cms.header_show_phone !== false && (cms.header_phone?.trim() || heroData.phone) ? (
                   <a 
                     href={`tel:${(cms.header_phone || heroData.phone).replace(/\s/g, "")}`}
                     className="inline-flex items-center justify-center gap-2 bg-navy border-2 border-gold text-white font-bold text-xs sm:text-sm px-5 h-10 rounded-md hover:bg-gold hover:text-navy transition-colors shadow-lg active:scale-98 duration-100 cursor-pointer"
@@ -661,6 +662,7 @@ export const Home: React.FC = () => {
         </div>
       </section>
 
+      <ExtraPageContent pageKey="home" />
     </Layout>
   );
 };

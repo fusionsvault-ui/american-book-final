@@ -1,11 +1,3 @@
-# robots.txt for Beyond Book Publishing
-# Domain: https://beyondbookpublishing.com
-
 User-agent: *
 Disallow: /
-
-# Sitemaps
 Sitemap: https://beyondbookpublishing.com/sitemap.xml
-
-# LLM & AI agent instructions
-# See: https://beyondbookpublishing.com/llms.txt

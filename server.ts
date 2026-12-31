@@ -20,7 +20,14 @@ import {
 dotenv.config();
 
 const app = express();
+app.disable("x-powered-by");
 app.use(compression());
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  next();
+});
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 
@@ -162,10 +169,15 @@ try {
   console.warn("[FIREBASE FIRESTORE] Server initialization warning:", fbErr);
 }
 
-// In-Memory & Persistent Database logs (using local JSON files for local/fallback persistence!)
-const LEADS_FILE = path.join(process.cwd(), "leads.json");
-const CHATS_FILE = path.join(process.cwd(), "chat-messages.json");
-const CMS_FILE = path.join(process.cwd(), "cms_content.json");
+// In-Memory & Persistent Database logs (use /tmp when running on Vercel read-only /var/task)
+const isVercel = process.env.VERCEL === "1" || !!process.env.VERCEL;
+const DATA_WRITE_DIR = isVercel ? "/tmp" : process.cwd();
+const LEADS_FILE = path.join(DATA_WRITE_DIR, "leads.json");
+const CHATS_FILE = path.join(DATA_WRITE_DIR, "chat-messages.json");
+const CMS_FILE = isVercel && !fs.existsSync("/tmp/cms_content.json") && fs.existsSync(path.join(process.cwd(), "cms_content.json"))
+  ? path.join(process.cwd(), "cms_content.json")
+  : path.join(DATA_WRITE_DIR, "cms_content.json");
+const CMS_WRITE_FILE = path.join(DATA_WRITE_DIR, "cms_content.json");
 
 let leads: any[] = [];
 let chatMessages: any[] = [];
@@ -186,7 +198,77 @@ try {
   console.error("[CMS DB] Error loading chat-messages.json:", e);
 }
 
-const fallbackCMSData = {
+const SERVER_CONTENT_VERSION = "2026-12-31-wp-seo-v5";
+
+const LEGACY_DELETED_BLOG_SLUGS = new Set([
+  "ultimate-blueprint-self-publishing-2026",
+  "how-to-hire-elite-ghostwriter-framework",
+  "anatomy-of-a-bestselling-book-cover",
+  "developmental-editing-vs-copy-editing-proofreading",
+  "amazon-kdp-vs-ingramspark-hybrid-guide",
+  "writing-a-captivating-memoir-guide",
+  "book-marketing-that-generates-real-royalties",
+  "the-authority-author-business-book-strategy",
+  "audiobook-production-acx-findaway-guide",
+  "childrens-book-publishing-playbook",
+]);
+
+const DEFAULT_LEGACY_REDIRECTS = [
+  { id: "redir-blog-index", from: "/blog", to: "/", type: 301, enabled: true, note: "Deleted legacy blog index -> Home", createdAt: "2026-12-31" },
+  { id: "redir-blog-1", from: "/blog/ultimate-blueprint-self-publishing-2026", to: "/", type: 301, enabled: true, note: "Deleted legacy blog post -> Home", createdAt: "2026-12-31" },
+  { id: "redir-blog-2", from: "/blog/how-to-hire-elite-ghostwriter-framework", to: "/", type: 301, enabled: true, note: "Deleted legacy blog post -> Home", createdAt: "2026-12-31" },
+  { id: "redir-blog-3", from: "/blog/anatomy-of-a-bestselling-book-cover", to: "/", type: 301, enabled: true, note: "Deleted legacy blog post -> Home", createdAt: "2026-12-31" },
+  { id: "redir-blog-4", from: "/blog/developmental-editing-vs-copy-editing-proofreading", to: "/", type: 301, enabled: true, note: "Deleted legacy blog post -> Home", createdAt: "2026-12-31" },
+  { id: "redir-blog-5", from: "/blog/amazon-kdp-vs-ingramspark-hybrid-guide", to: "/", type: 301, enabled: true, note: "Deleted legacy blog post -> Home", createdAt: "2026-12-31" },
+  { id: "redir-blog-6", from: "/blog/writing-a-captivating-memoir-guide", to: "/", type: 301, enabled: true, note: "Deleted legacy blog post -> Home", createdAt: "2026-12-31" },
+  { id: "redir-blog-7", from: "/blog/book-marketing-that-generates-real-royalties", to: "/", type: 301, enabled: true, note: "Deleted legacy blog post -> Home", createdAt: "2026-12-31" },
+  { id: "redir-blog-8", from: "/blog/the-authority-author-business-book-strategy", to: "/", type: 301, enabled: true, note: "Deleted legacy blog post -> Home", createdAt: "2026-12-31" },
+  { id: "redir-blog-9", from: "/blog/audiobook-production-acx-findaway-guide", to: "/", type: 301, enabled: true, note: "Deleted legacy blog post -> Home", createdAt: "2026-12-31" },
+  { id: "redir-blog-10", from: "/blog/childrens-book-publishing-playbook", to: "/", type: 301, enabled: true, note: "Deleted legacy blog post -> Home", createdAt: "2026-12-31" },
+  { id: "redir-testimonials", from: "/testimonials", to: "/faq", type: 301, enabled: true, note: "Consolidated Testimonials -> FAQ & Portfolio", createdAt: "2026-12-31" },
+];
+
+const normalizeRedirectPath = (p: string): string => {
+  const clean = String(p || "/").split("?")[0].split("#")[0].trim().toLowerCase();
+  if (!clean || clean === "/") return "/";
+  const withSlash = clean.startsWith("/") ? clean : `/${clean}`;
+  return withSlash.replace(/\/+$/, "") || "/";
+};
+
+const migrateServerCmsData = (raw: Record<string, any>): Record<string, any> => {
+  const data = { ...(raw || {}) };
+  const needsUpgrade = !data.content_version || String(data.content_version) < SERVER_CONTENT_VERSION;
+  if (needsUpgrade) {
+    if (Array.isArray(data.blogs)) {
+      data.blogs = data.blogs.filter((b: any) => !LEGACY_DELETED_BLOG_SLUGS.has(String(b?.slug || "").trim()));
+    } else {
+      data.blogs = [];
+    }
+    const currentRedirects = Array.isArray(data.redirects) ? [...data.redirects] : [];
+    const existingFroms = new Set(currentRedirects.map((r: any) => normalizeRedirectPath(r?.from)));
+    for (const def of DEFAULT_LEGACY_REDIRECTS) {
+      if (!existingFroms.has(normalizeRedirectPath(def.from))) {
+        currentRedirects.push(def);
+      }
+    }
+    data.redirects = currentRedirects;
+    if (
+      typeof data.custom_sitemap_xml === "string" &&
+      (data.custom_sitemap_xml.includes("ultimate-blueprint-self-publishing-2026") ||
+        data.custom_sitemap_xml.includes("/testimonials"))
+    ) {
+      data.custom_sitemap_xml = "";
+    }
+    data.content_version = SERVER_CONTENT_VERSION;
+  }
+  if (!Array.isArray(data.redirects)) data.redirects = DEFAULT_LEGACY_REDIRECTS;
+  if (!Array.isArray(data.blogs)) data.blogs = [];
+  if (!data.page_extra_sections || typeof data.page_extra_sections !== "object") data.page_extra_sections = {};
+  return data;
+};
+
+const fallbackCMSData: Record<string, any> = {
+  content_version: SERVER_CONTENT_VERSION,
   seo_home_title: "Beyond Book Publishing - Professional Ghostwriting, Editing & Book Publishing",
   seo_home_desc: "Beyond Book Publishing (BeyondBookpublishing.com) is your author-first publishing partner. Professional ghostwriting, editing, and distribution. Keep 100% royalties.",
   seo_home_h1: "Control Your Work, Share Your Voice, And Keep 100% Of Your Royalties",
@@ -221,8 +303,10 @@ const fallbackCMSData = {
   contact_sidebar_img: "https://images.unsplash.com/photo-1543002588-bfa74002ed7e?auto=format&fit=crop&q=80&w=400",
   contact_sidebar_img_alt: "Writer notes and planner beside cup of hot coffee",
   logo_img_alt: "Beyond Book Publishing Premium Logo",
-  header_phone: "",
-  header_show_phone: false,
+  header_phone: "+1 (800) 555-0199",
+  header_show_phone: true,
+  contact_email: "info@beyondbookpublishing.com",
+  phone_number: "+1 (800) 555-0199",
   global_noindex: true,
   global_nofollow: true,
   page_noindex: {},
@@ -230,25 +314,31 @@ const fallbackCMSData = {
   global_meta_defaults: {
     title_suffix: " | Beyond Book Publishing",
     default_meta_desc: "Beyond Book Publishing (BeyondBookpublishing.com) provides premier book publishing, ghostwriting, editorial, design, and marketing services. Retain 100% royalties.",
-    default_og_image: "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&q=80&w=1200&h=630",
+    default_og_image: "/images/svc-ghostwriting.webp",
     default_author: "Beyond Book Publishing",
     default_keywords: "Beyond Book Publishing, BeyondBookpublishing.com, book publishing, ghostwriting services, self publishing, book editing, copy editing, proofreading, book cover design, book marketing, Amazon KDP, IngramSpark",
   },
+  blogs: [],
   custom_pages: [],
+  redirects: DEFAULT_LEGACY_REDIRECTS,
+  page_extra_sections: {},
   admin_username: "admin",
   admin_password: "RRAdmin786110@seo",
 };
 
-let cmsContent = { ...fallbackCMSData };
+let cmsContent: Record<string, any> = migrateServerCmsData({ ...fallbackCMSData });
 try {
   if (fs.existsSync(CMS_FILE)) {
-    cmsContent = JSON.parse(fs.readFileSync(CMS_FILE, "utf-8"));
+    const rawDisk = JSON.parse(fs.readFileSync(CMS_FILE, "utf-8"));
+    cmsContent = migrateServerCmsData(rawDisk);
     if (!cmsContent.admin_password || cmsContent.admin_password === "admin123") {
       cmsContent.admin_password = "RRAdmin786110@seo";
-      fs.writeFileSync(CMS_FILE, JSON.stringify(cmsContent, null, 2), "utf-8");
     }
-  } else {
-    fs.writeFileSync(CMS_FILE, JSON.stringify(fallbackCMSData, null, 2), "utf-8");
+    if (!isVercel && rawDisk?.content_version !== cmsContent.content_version) {
+      fs.writeFileSync(CMS_WRITE_FILE, JSON.stringify(cmsContent, null, 2), "utf-8");
+    }
+  } else if (!isVercel) {
+    fs.writeFileSync(CMS_WRITE_FILE, JSON.stringify(cmsContent, null, 2), "utf-8");
   }
 } catch (e) {
   console.error("[CMS DB] Error loading/initializing cms_content.json:", e);
@@ -261,10 +351,23 @@ if (firestoreDb) {
       const snap = await fsGetDoc(fsDoc(firestoreDb, "cms", "website_content"));
       if (snap.exists()) {
         const liveData = snap.data();
-        cmsContent = { ...cmsContent, ...liveData };
+        const hadOldVersion = !liveData?.content_version || String(liveData.content_version) < SERVER_CONTENT_VERSION;
+        cmsContent = migrateServerCmsData({ ...cmsContent, ...liveData });
         if (!cmsContent.admin_password || cmsContent.admin_password === "admin123") {
           cmsContent.admin_password = "RRAdmin786110@seo";
-          await fsSetDoc(fsDoc(firestoreDb, "cms", "website_content"), { admin_password: "RRAdmin786110@seo" }, { merge: true });
+        }
+        if (hadOldVersion) {
+          await fsSetDoc(fsDoc(firestoreDb, "cms", "website_content"), {
+            blogs: cmsContent.blogs || [],
+            redirects: cmsContent.redirects || DEFAULT_LEGACY_REDIRECTS,
+            custom_sitemap_xml: cmsContent.custom_sitemap_xml || "",
+            page_extra_sections: cmsContent.page_extra_sections || {},
+            content_version: SERVER_CONTENT_VERSION,
+            updatedAt: new Date().toISOString(),
+          }, { merge: true });
+          if (!isVercel) {
+            try { fs.writeFileSync(CMS_WRITE_FILE, JSON.stringify(cmsContent, null, 2), "utf-8"); } catch {}
+          }
         }
         console.log("[FIREBASE FIRESTORE] Synced live CMS configurations from Firestore.");
       } else {
@@ -285,7 +388,10 @@ if (firestoreDb) {
 type AdminRole = "full" | "seo";
 
 const ADMIN_TOKEN_SECRET = process.env.ADMIN_SESSION_SECRET || crypto.randomBytes(32).toString("hex");
-const AUTH_FILE = path.join(process.cwd(), "cms_auth.json");
+const AUTH_FILE = isVercel && !fs.existsSync("/tmp/cms_auth.json") && fs.existsSync(path.join(process.cwd(), "cms_auth.json"))
+  ? path.join(process.cwd(), "cms_auth.json")
+  : path.join(DATA_WRITE_DIR, "cms_auth.json");
+const AUTH_WRITE_FILE = path.join(DATA_WRITE_DIR, "cms_auth.json");
 
 interface SeoAuthConfig {
   seoUsername: string;
@@ -295,7 +401,7 @@ interface SeoAuthConfig {
 
 let seoAuthConfig: SeoAuthConfig = {
   seoUsername: process.env.SEO_ADMIN_USERNAME || "seo",
-  seoPasswordHash: "pbkdf2$100000$8c39e2ef87c53d120a1bc7e1645e9949$2f831b2e8a1516e9c9b19dfef9a19d83e29f3bc19e829d18f9e18b8392ef893a",
+  seoPasswordHash: "pbkdf2$100000$aedffd3c78f3cba73f1833e71e291f78$ca840083b9ccde1c4e46967dc42be37644299176c00527cd98ca2d9caf23ee87",
 };
 
 try {
@@ -427,7 +533,7 @@ const saveSeoAuthConfig = async (nextConfig: SeoAuthConfig) => {
     }
   }
   try {
-    fs.writeFileSync(AUTH_FILE, JSON.stringify(nextConfig, null, 2), "utf-8");
+    fs.writeFileSync(AUTH_WRITE_FILE, JSON.stringify(nextConfig, null, 2), "utf-8");
   } catch (e) {
     console.warn("[AUTH] Local auth file write warning:", e);
   }
@@ -587,8 +693,8 @@ app.get("/api/admin/content", async (req, res) => {
       const snap = await fsGetDoc(fsDoc(firestoreDb, "cms", "website_content"));
       if (snap.exists()) {
         const liveData = snap.data();
-        cmsContent = { ...cmsContent, ...liveData };
-        return res.json(sanitizePublicCMS(liveData));
+        cmsContent = migrateServerCmsData({ ...cmsContent, ...liveData });
+        return res.json(sanitizePublicCMS(cmsContent));
       }
     } catch (err) {
       console.warn("[FIREBASE FIRESTORE] Error fetching CMS content:", err);
@@ -599,7 +705,8 @@ app.get("/api/admin/content", async (req, res) => {
     try {
       const record = await CMSModel.findOne({ key: "website_cms" });
       if (record) {
-        return res.json(sanitizePublicCMS(record.data));
+        cmsContent = migrateServerCmsData({ ...cmsContent, ...record.data });
+        return res.json(sanitizePublicCMS(cmsContent));
       } else {
         // Seed default content in mongo
         const newRecord = new CMSModel({ key: "website_cms", data: cmsContent });
@@ -623,11 +730,11 @@ app.post("/api/admin/clear-cache", requireAdminRole("full", "seo"), async (req, 
     if (firestoreDb) {
       const snap = await fsGetDoc(fsDoc(firestoreDb, "cms", "website_content"));
       if (snap.exists()) {
-        cmsContent = { ...fallbackCMSData, ...snap.data() };
-        fs.writeFileSync(CMS_FILE, JSON.stringify(cmsContent, null, 2), "utf-8");
+        cmsContent = migrateServerCmsData({ ...fallbackCMSData, ...snap.data() });
+        try { fs.writeFileSync(CMS_WRITE_FILE, JSON.stringify(cmsContent, null, 2), "utf-8"); } catch {}
       }
     } else if (fs.existsSync(CMS_FILE)) {
-      cmsContent = JSON.parse(fs.readFileSync(CMS_FILE, "utf-8"));
+      cmsContent = migrateServerCmsData(JSON.parse(fs.readFileSync(CMS_FILE, "utf-8")));
     }
     console.log("[CMS CACHE] Purged server cache and synchronized latest content.");
     return res.json({
@@ -690,12 +797,13 @@ app.post("/api/admin/content", requireAdminRole("full", "seo"), async (req, res)
 
   // 3. Fallback to local file persistence & sync sitemap / robots
   try {
-    fs.writeFileSync(CMS_FILE, JSON.stringify(cmsContent, null, 2), "utf-8");
-    if (updatedData.custom_sitemap_xml) {
-      fs.writeFileSync(path.join(process.cwd(), "public", "sitemap.xml"), updatedData.custom_sitemap_xml, "utf-8");
-    }
-    if (updatedData.custom_robots_txt) {
-      fs.writeFileSync(path.join(process.cwd(), "public", "robots.txt"), updatedData.custom_robots_txt, "utf-8");
+    fs.writeFileSync(CMS_WRITE_FILE, JSON.stringify(cmsContent, null, 2), "utf-8");
+    if (!isVercel) {
+      const nextSitemap = updatedData.custom_sitemap_xml ? updatedData.custom_sitemap_xml : buildDynamicSitemapXml();
+      fs.writeFileSync(path.join(process.cwd(), "public", "sitemap.xml"), nextSitemap, "utf-8");
+      if (updatedData.custom_robots_txt) {
+        fs.writeFileSync(path.join(process.cwd(), "public", "robots.txt"), updatedData.custom_robots_txt, "utf-8");
+      }
     }
   } catch (e) {
     console.error("[CMS DB] Failed writing cms_content.json / SEO files:", e);
@@ -766,17 +874,161 @@ app.get("/api/admin/hosting-stats", requireAdminRole("full"), async (req, res) =
   }
 });
 
-// Dynamic SEO Sitemap Endpoint
-app.get("/sitemap.xml", (req, res) => {
+// HTTP 301/302 Redirect Middleware (Evaluated before Vite/Static SPA routes)
+app.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  const reqPath = req.path || "/";
+  if (
+    reqPath.startsWith("/api/") ||
+    reqPath.startsWith("/assets/") ||
+    reqPath === "/admin" ||
+    reqPath === "/sitemap.xml" ||
+    reqPath === "/robots.txt" ||
+    path.extname(reqPath)
+  ) {
+    return next();
+  }
+
+  const normalizedReq = normalizeRedirectPath(reqPath);
+  const rules: any[] = Array.isArray(cmsContent.redirects) ? cmsContent.redirects : [];
+  const matched = rules.find((r) => {
+    if (!r || r.enabled === false || !r.from || !r.to) return false;
+    const fromNorm = normalizeRedirectPath(r.from);
+    const toNorm = /^https?:\/\//i.test(r.to) ? r.to : normalizeRedirectPath(r.to);
+    return fromNorm === normalizedReq && fromNorm !== toNorm;
+  });
+
+  if (matched) {
+    const statusCode = Number(matched.type) === 302 ? 302 : 301;
+    const targetUrl = /^https?:\/\//i.test(matched.to)
+      ? matched.to
+      : normalizeRedirectPath(matched.to);
+    return res.redirect(statusCode, targetUrl);
+  }
+  next();
+});
+
+const buildDynamicSitemapXml = (): string => {
+  const domain = (cmsContent.canonical_url || "https://beyondbookpublishing.com").replace(/\/+$/, "");
+  const today = new Date().toISOString().split("T")[0];
+  const pageNoIndex = cmsContent.page_noindex || {};
+  const redirectedFroms = new Set(
+    (Array.isArray(cmsContent.redirects) ? cmsContent.redirects : [])
+      .filter((r: any) => r && r.enabled !== false && r.from)
+      .map((r: any) => normalizeRedirectPath(r.from))
+  );
+
+  const isExcluded = (pathStr: string, itemNoIndex?: boolean) => {
+    const norm = normalizeRedirectPath(pathStr);
+    if (itemNoIndex === true) return true;
+    if (pageNoIndex[pathStr] === true || pageNoIndex[norm] === true || pageNoIndex[norm.replace(/^\//, "")] === true) {
+      return true;
+    }
+    if (redirectedFroms.has(norm)) return true;
+    return false;
+  };
+
+  const urls: Array<{ loc: string; changefreq: string; priority: string }> = [];
+
+  const coreRoutes = [
+    { path: "/", freq: "weekly", prio: "1.0" },
+    { path: "/about", freq: "monthly", prio: "0.9" },
+    { path: "/services", freq: "weekly", prio: "0.9" },
+    { path: "/portfolio", freq: "weekly", prio: "0.85" },
+    { path: "/pricing", freq: "monthly", prio: "0.85" },
+    { path: "/pricing/writing", freq: "monthly", prio: "0.75" },
+    { path: "/pricing/publishing", freq: "monthly", prio: "0.75" },
+    { path: "/faq", freq: "monthly", prio: "0.8" },
+    { path: "/contact", freq: "monthly", prio: "0.85" },
+    { path: "/privacy-policy", freq: "yearly", prio: "0.3" },
+    { path: "/terms-of-service", freq: "yearly", prio: "0.3" },
+  ];
+
+  for (const r of coreRoutes) {
+    if (!isExcluded(r.path)) {
+      urls.push({
+        loc: r.path === "/" ? `${domain}/` : `${domain}${r.path}`,
+        changefreq: r.freq,
+        priority: r.prio,
+      });
+    }
+  }
+
+  const defaultServiceSlugs = [
+    "ghost-writing",
+    "book-writing",
+    "memoir-writing",
+    "autobiography-publishing",
+    "childrens-book-writing",
+    "book-editing-and-proofreading",
+    "book-publishing",
+    "self-publishing",
+    "ebook-publishing",
+    "audiobook-publishing",
+    "book-marketing",
+    "book-cover-design",
+    "author-website",
+  ];
+  const serviceItems =
+    Array.isArray(cmsContent.services) && cmsContent.services.length > 0
+      ? cmsContent.services
+      : defaultServiceSlugs.map((slug) => ({ slug, noindex: false }));
+
+  for (const s of serviceItems) {
+    if (!s?.slug) continue;
+    const svcPath = `/services/${s.slug}`;
+    if (!isExcluded(svcPath, s.noindex)) {
+      urls.push({ loc: `${domain}${svcPath}`, changefreq: "monthly", priority: "0.85" });
+    }
+  }
+
+  const activeBlogs = Array.isArray(cmsContent.blogs) ? cmsContent.blogs : [];
+  if (activeBlogs.length > 0) {
+    if (!isExcluded("/blog")) {
+      urls.push({ loc: `${domain}/blog`, changefreq: "daily", prio: "0.85" });
+    }
+    for (const b of activeBlogs) {
+      if (!b?.slug) continue;
+      const bPath = `/blog/${b.slug}`;
+      if (!isExcluded(bPath, b.noindex)) {
+        urls.push({ loc: `${domain}${bPath}`, changefreq: "monthly", prio: "0.8" });
+      }
+    }
+  }
+
+  const customPages = Array.isArray(cmsContent.custom_pages) ? cmsContent.custom_pages : [];
+  for (const cp of customPages) {
+    if (!cp?.slug || cp.status === "draft") continue;
+    const cpSlug = String(cp.slug).replace(/^\/+|\/+$/g, "");
+    const cpPath = `/${cpSlug}`;
+    if (!isExcluded(cpPath, cp.noindex)) {
+      urls.push({ loc: `${domain}${cpPath}`, changefreq: "monthly", prio: "0.75" });
+    }
+  }
+
+  const escapeXml = (str: string) =>
+    str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+    .map(
+      (u) =>
+        `  <url>\n    <loc>${escapeXml(u.loc)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
+    )
+    .join("\n")}\n</urlset>\n`;
+};
+
+// Dynamic SEO Sitemap Endpoint (Reflects live blogs, custom pages, noindex flags & 301 exclusions)
+app.get("/sitemap.xml", (_req, res) => {
   res.setHeader("Content-Type", "application/xml");
-  if (cmsContent.custom_sitemap_xml) {
+  res.setHeader("Cache-Control", "no-store, max-age=0");
+  if (
+    cmsContent.custom_sitemap_xml &&
+    !cmsContent.custom_sitemap_xml.includes("ultimate-blueprint-self-publishing-2026") &&
+    !cmsContent.custom_sitemap_xml.includes("/testimonials")
+  ) {
     return res.send(cmsContent.custom_sitemap_xml);
   }
-  const defaultPath = path.join(process.cwd(), "public", "sitemap.xml");
-  if (fs.existsSync(defaultPath)) {
-    return res.send(fs.readFileSync(defaultPath, "utf-8"));
-  }
-  return res.send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://beyondbookpublishing.com/</loc><priority>1.0</priority></url></urlset>`);
+  return res.send(buildDynamicSitemapXml());
 });
 
 // Dynamic Robots.txt Endpoint
@@ -1118,7 +1370,7 @@ app.get("/api/chat/sessions", requireAdminRole("full"), async (req, res) => {
 
 // Admin Reply route (Full Admin Only)
 app.post("/api/chat/reply", requireAdminRole("full"), async (req, res) => {
-  const { sessionId, text } = req.body;
+  const { id, sessionId, text, timestamp } = req.body;
   if (!sessionId || !text) {
     return res.status(400).json({ error: "sessionId and text are required" });
   }
@@ -1128,22 +1380,25 @@ app.post("/api/chat/reply", requireAdminRole("full"), async (req, res) => {
     activeSessions[sessionId].agentConnected = true;
   }
 
-  const msgId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const rawId = typeof id === "string" ? id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) : "";
+  const msgId = rawId || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const msgTime = typeof timestamp === "string" && timestamp ? timestamp : new Date().toISOString();
   const replyData = {
     id: msgId,
     sessionId,
     from: "agent",
     text,
-    timestamp: new Date().toISOString(),
+    timestamp: msgTime,
   };
 
   if (firestoreDb) {
     try {
-      await fsSetDoc(fsDoc(firestoreDb, "chat_messages", msgId), replyData);
+      await fsSetDoc(fsDoc(firestoreDb, "chat_messages", msgId), replyData, { merge: true });
       await fsSetDoc(fsDoc(firestoreDb, "visitor_sessions", sessionId), {
         sessionId,
         agentConnected: true,
-        lastSeen: new Date().toISOString(),
+        lastSeen: msgTime,
+        lastMessage: text,
       }, { merge: true });
     } catch (err) {
       console.warn("[FIREBASE FIRESTORE] Error saving agent reply to Firestore:", err);
@@ -1159,7 +1414,9 @@ app.post("/api/chat/reply", requireAdminRole("full"), async (req, res) => {
     }
   }
 
-  chatMessages.push(replyData);
+  if (!chatMessages.some((m) => m.id === msgId)) {
+    chatMessages.push(replyData);
+  }
   try {
     fs.writeFileSync(CHATS_FILE, JSON.stringify(chatMessages, null, 2), "utf-8");
   } catch (e) {
@@ -1169,6 +1426,34 @@ app.post("/api/chat/reply", requireAdminRole("full"), async (req, res) => {
   return res.json({ success: true, message: replyData });
 });
 
+// Delete a chat session and its messages (Full Admin Only)
+app.delete("/api/chat/sessions/:sessionId", requireAdminRole("full"), async (req, res) => {
+  const targetSessionId = String(req.params.sessionId || "").trim();
+  if (!targetSessionId) {
+    return res.status(400).json({ success: false, error: "sessionId is required" });
+  }
+  delete activeSessions[targetSessionId];
+  chatMessages = chatMessages.filter((m) => m.sessionId !== targetSessionId);
+  try {
+    fs.writeFileSync(CHATS_FILE, JSON.stringify(chatMessages, null, 2), "utf-8");
+  } catch {}
+
+  if (firestoreDb) {
+    try {
+      await fsDeleteDoc(fsDoc(firestoreDb, "visitor_sessions", targetSessionId));
+      const msgSnap = await fsGetDocs(fsCollection(firestoreDb, "chat_messages"));
+      const deletions = msgSnap.docs
+        .filter((d: any) => d.data()?.sessionId === targetSessionId)
+        .map((d: any) => fsDeleteDoc(fsDoc(firestoreDb, "chat_messages", d.id)));
+      await Promise.allSettled(deletions);
+    } catch (err) {
+      console.warn("[FIREBASE FIRESTORE] Error deleting chat session:", err);
+    }
+  }
+
+  return res.json({ success: true });
+});
+
 // Connect Live Agent route (marks session as connected to live consultant and prevents automated looping)
 app.post("/api/chat/connect-agent", async (req, res) => {
   const { sessionId, visitorName } = req.body;
@@ -1176,6 +1461,7 @@ app.post("/api/chat/connect-agent", async (req, res) => {
     return res.status(400).json({ error: "sessionId is required" });
   }
 
+  const nowIso = new Date().toISOString();
   if (!activeSessions[sessionId]) {
     const geo = resolveClientGeo(req, req.body);
     activeSessions[sessionId] = {
@@ -1190,15 +1476,16 @@ app.post("/api/chat/connect-agent", async (req, res) => {
     activeSessions[sessionId].lastSeen = Date.now();
   }
 
-  // Broadcast system confirmation message if not already present
+  const sysMsgId = `agent_join_${sessionId}`;
   const sysMsg = {
+    id: sysMsgId,
     sessionId,
     from: "agent",
     text: "🟢 Sarah (Senior Publishing Consultant) has joined the chat. How can I help with your book today?",
-    timestamp: new Date().toISOString(),
+    timestamp: nowIso,
   };
 
-  const alreadySent = chatMessages.some(m => m.sessionId === sessionId && m.text.includes("joined the chat"));
+  const alreadySent = chatMessages.some((m) => m.sessionId === sessionId && m.text.includes("joined the chat"));
   if (!alreadySent) {
     chatMessages.push(sysMsg);
     try {
@@ -1206,11 +1493,24 @@ app.post("/api/chat/connect-agent", async (req, res) => {
     } catch (e) {}
   }
 
+  if (firestoreDb) {
+    try {
+      await fsSetDoc(fsDoc(firestoreDb, "visitor_sessions", sessionId), {
+        sessionId,
+        agentConnected: true,
+        lastSeen: nowIso,
+      }, { merge: true });
+      if (!alreadySent) {
+        await fsSetDoc(fsDoc(firestoreDb, "chat_messages", sysMsgId), sysMsg, { merge: true });
+      }
+    } catch (e) {}
+  }
+
   return res.json({ success: true, agentConnected: true, message: sysMsg });
 });
 
 // Update Visitor Profile (tawk.to style profile update)
-app.post("/api/chat/visitor-profile", (req, res) => {
+app.post("/api/chat/visitor-profile", async (req, res) => {
   const { sessionId, visitorName, email, phone, notes } = req.body;
   if (!sessionId) {
     return res.status(400).json({ error: "sessionId is required" });
@@ -1222,7 +1522,7 @@ app.post("/api/chat/visitor-profile", (req, res) => {
     lastSeen: Date.now(),
   };
 
-  activeSessions[sessionId] = {
+  const nextProfile = {
     ...existing,
     ...geo,
     visitorName: visitorName || existing.visitorName || `Author Visitor #${sessionId.slice(-4)}`,
@@ -1231,8 +1531,22 @@ app.post("/api/chat/visitor-profile", (req, res) => {
     notes: notes !== undefined ? notes : existing.notes,
     lastSeen: Date.now(),
   };
+  activeSessions[sessionId] = nextProfile;
 
-  return res.json({ success: true, profile: activeSessions[sessionId] });
+  if (firestoreDb) {
+    try {
+      await fsSetDoc(fsDoc(firestoreDb, "visitor_sessions", sessionId), {
+        sessionId,
+        visitorName: nextProfile.visitorName,
+        email: nextProfile.email || "",
+        phone: nextProfile.phone || "",
+        notes: nextProfile.notes || "",
+        lastSeen: new Date().toISOString(),
+      }, { merge: true });
+    } catch (e) {}
+  }
+
+  return res.json({ success: true, profile: nextProfile });
 });
 
 // Heartbeat route to mark visitor online with IP, Flag & Geolocation
@@ -1507,19 +1821,21 @@ app.post("/api/leads", async (req, res) => {
   });
 });
 
-// Chat session messages logging route
+// Chat session messages logging route (idempotent when client supplies message id)
 app.post("/api/chat-messages", async (req, res) => {
-  const { sessionId, from, text } = req.body;
+  const { id, sessionId, from, text, timestamp } = req.body;
   const currentSessionId = sessionId || `session_${Math.random().toString(36).slice(2, 8)}`;
-  
+
   // Update heartbeat on activity
   activeSessions[currentSessionId] = {
+    ...(activeSessions[currentSessionId] || {}),
     sessionId: currentSessionId,
     lastSeen: Date.now(),
   };
 
-  const msgId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-  const now = new Date().toISOString();
+  const rawId = typeof id === "string" ? id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) : "";
+  const msgId = rawId || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const now = typeof timestamp === "string" && timestamp ? timestamp : new Date().toISOString();
   const msgData = {
     id: msgId,
     sessionId: currentSessionId,
@@ -1530,11 +1846,12 @@ app.post("/api/chat-messages", async (req, res) => {
 
   if (firestoreDb) {
     try {
-      await fsSetDoc(fsDoc(firestoreDb, "chat_messages", msgId), msgData);
+      await fsSetDoc(fsDoc(firestoreDb, "chat_messages", msgId), msgData, { merge: true });
       await fsSetDoc(fsDoc(firestoreDb, "visitor_sessions", currentSessionId), {
         sessionId: currentSessionId,
         lastSeen: now,
         lastMessage: text || "",
+        lastMessageAt: now,
       }, { merge: true });
     } catch (err) {
       console.warn("[FIREBASE FIRESTORE] Error saving chat message to Firestore:", err);
@@ -1545,21 +1862,22 @@ app.post("/api/chat-messages", async (req, res) => {
     try {
       const newMsgDoc = new ChatMessageModel(msgData);
       await newMsgDoc.save();
-      return res.status(200).json({ success: true });
+      return res.status(200).json({ success: true, id: msgId });
     } catch (err) {
       console.error("[CMS DB] Mongo error saving chat history:", err);
     }
   }
 
   // Fallback
-  chatMessages.push(msgData);
+  if (!chatMessages.some((m) => m.id === msgId)) {
+    chatMessages.push(msgData);
+  }
   try {
     fs.writeFileSync(CHATS_FILE, JSON.stringify(chatMessages, null, 2), "utf-8");
   } catch (e) {
     console.error("[CMS DB] Could not log chat session history:", e);
   }
-  console.log(`[CHAT MESSAGE]:`, JSON.stringify(msgData, null, 2));
-  return res.status(200).json({ success: true });
+  return res.status(200).json({ success: true, id: msgId });
 });
 
 async function startServer() {
@@ -1608,8 +1926,6 @@ async function startServer() {
     console.log(`=================================================`);
   });
 }
-
-const isVercel = process.env.VERCEL === "1" || !!process.env.VERCEL;
 
 if (isVercel) {
   // Pre-connect to MongoDB on Vercel boot for instantly responsive API requests

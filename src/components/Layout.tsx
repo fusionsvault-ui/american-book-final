@@ -6,12 +6,13 @@ const ChatAssistant = React.lazy(() => import("./ChatAssistant").then(m => ({ de
 import { WavingFlag } from "./WavingFlag";
 import { ScrollToTop } from "./ScrollToTop";
 import { useCMS } from "./CMSContext";
-import { Star } from "lucide-react";
+import { Star, Mail, Phone } from "lucide-react";
 
 interface LayoutProps {
   children: React.ReactNode;
   title?: string;
   description?: string;
+  keywords?: string;
   schemaMarkup?: string;
   noindex?: boolean;
   ogImage?: string;
@@ -22,6 +23,7 @@ export const Layout: React.FC<LayoutProps> = ({
   children,
   title = "Beyond Book Publishing | Professional Ghostwriting, Editing & Book Publishing",
   description,
+  keywords,
   schemaMarkup,
   noindex,
   ogImage,
@@ -31,8 +33,8 @@ export const Layout: React.FC<LayoutProps> = ({
   const [showChat, setShowChat] = React.useState(false);
 
   useEffect(() => {
-    // Defer Chat Assistant loading to idle so it never blocks mobile first paint
-    const timer = setTimeout(() => setShowChat(true), 4000);
+    // Load Chat Assistant smoothly right after initial mount
+    const timer = setTimeout(() => setShowChat(true), 800);
     return () => clearTimeout(timer);
   }, []);
 
@@ -102,8 +104,9 @@ export const Layout: React.FC<LayoutProps> = ({
   // Schema.org Structured Data JSON-LD injection
   useEffect(() => {
     const rawSchema = schemaMarkup || cms?.custom_schema_json;
+    const existingTag = document.getElementById("structured-data-schema") as HTMLScriptElement | null;
     if (rawSchema && rawSchema.trim()) {
-      let schemaTag = document.getElementById("structured-data-schema") as HTMLScriptElement | null;
+      let schemaTag = existingTag;
       if (!schemaTag) {
         schemaTag = document.createElement("script");
         schemaTag.id = "structured-data-schema";
@@ -111,12 +114,13 @@ export const Layout: React.FC<LayoutProps> = ({
         document.head.appendChild(schemaTag);
       }
       try {
-        // Validate JSON structure before setting
         JSON.parse(rawSchema);
         schemaTag.textContent = rawSchema;
-      } catch (e) {
+      } catch {
         schemaTag.textContent = rawSchema;
       }
+    } else if (existingTag) {
+      existingTag.remove();
     }
   }, [schemaMarkup, cms?.custom_schema_json]);
 
@@ -186,9 +190,30 @@ export const Layout: React.FC<LayoutProps> = ({
     const twDesc = document.querySelector('meta[name="twitter:description"]');
     if (twDesc) twDesc.setAttribute("content", effectiveDesc);
 
-    // 4. Propagate Canonical URL
-    const currentOrigin = typeof window !== "undefined" ? window.location.origin : "https://beyondbookpublishing.com";
-    const currentCanonicalHref = canonicalUrl || `${currentOrigin}${pathname}`;
+    // 3b. Propagate Meta Keywords
+    const effectiveKeywords =
+      keywords ||
+      cms?.global_meta_defaults?.default_keywords ||
+      cms?.site_keywords ||
+      "";
+    if (effectiveKeywords) {
+      let metaKeywords = document.querySelector('meta[name="keywords"]');
+      if (metaKeywords) {
+        metaKeywords.setAttribute("content", effectiveKeywords);
+      } else {
+        const kwMeta = document.createElement("meta");
+        kwMeta.name = "keywords";
+        kwMeta.content = effectiveKeywords;
+        document.head.appendChild(kwMeta);
+      }
+    }
+
+    // 4. Propagate Normalized Canonical URL & Social URLs
+    const configuredCanonical = (cms?.canonical_url || "https://beyondbookpublishing.com").replace(/\/+$/, "");
+    const cleanPathname = pathname.length > 1 ? pathname.replace(/\/+$/, "") : "/";
+    const currentCanonicalHref =
+      canonicalUrl ||
+      (cleanPathname === "/" ? `${configuredCanonical}/` : `${configuredCanonical}${cleanPathname}`);
     let canonicalTag = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
     if (canonicalTag) {
       canonicalTag.setAttribute("href", currentCanonicalHref);
@@ -198,6 +223,10 @@ export const Layout: React.FC<LayoutProps> = ({
       canonicalTag.href = currentCanonicalHref;
       document.head.appendChild(canonicalTag);
     }
+    const ogUrl = document.querySelector('meta[property="og:url"]');
+    if (ogUrl) ogUrl.setAttribute("content", currentCanonicalHref);
+    const twUrl = document.querySelector('meta[name="twitter:url"]');
+    if (twUrl) twUrl.setAttribute("content", currentCanonicalHref);
 
     // 5. Propagate OG / Twitter Image
     const effectiveOgImg = ogImage || cms?.global_meta_defaults?.default_og_image || cms?.og_image_url;
@@ -207,7 +236,7 @@ export const Layout: React.FC<LayoutProps> = ({
       const twImgTag = document.querySelector('meta[name="twitter:image"]');
       if (twImgTag) twImgTag.setAttribute("content", effectiveOgImg);
     }
-  }, [title, description, noindex, ogImage, canonicalUrl, cms?.global_noindex, cms?.page_noindex, cms?.global_meta_defaults]);
+  }, [title, description, keywords, noindex, ogImage, canonicalUrl, cms?.global_noindex, cms?.page_noindex, cms?.global_meta_defaults, cms?.canonical_url, cms?.site_keywords]);
 
   // Global capture listener to ensure ANY link click resets scroll position to the top
   useEffect(() => {
@@ -232,25 +261,47 @@ export const Layout: React.FC<LayoutProps> = ({
   return (
     <div className="min-h-screen bg-white text-navy flex flex-col font-sans overflow-x-clip" id="layout-root">
       <ScrollToTop />
-      {/* Top Review/Trust Banner */}
+      {/* Top Bar: Contact Email, Phone Number & Trust Badge */}
       <div
-        className="bg-[#0b0d26] text-white py-2 px-3 w-full flex items-center justify-center gap-2 md:gap-3 text-xs font-medium border-b border-white/10"
+        className="bg-[#0b0d26] text-white py-2 px-4 w-full border-b border-white/10 text-xs font-medium"
         id="top-trust-banner"
       >
-        <WavingFlag size="lg" />
-        <div className="hidden sm:flex items-center gap-1">
-          {[...Array(5)].map((_, idx) => (
-            <Star key={idx} className="w-3 h-3 md:w-3.5 md:h-3.5 fill-gold text-gold" />
-          ))}
-        </div>
-        <span className="text-center leading-tight">
-          <span className="hidden sm:inline">Featuring Trust On Top Review Platforms</span>
-          <span className="sm:hidden text-[11px]">Trust On Top Review Platforms</span>
-        </span>
-        <div className="hidden sm:flex items-center gap-1">
-          {[...Array(5)].map((_, idx) => (
-            <Star key={idx} className="w-3 h-3 md:w-3.5 md:h-3.5 fill-gold text-gold" />
-          ))}
+        <div className="container mx-auto flex flex-col sm:flex-row items-center justify-between gap-1.5 sm:gap-4">
+          <div className="flex items-center gap-2">
+            <WavingFlag size="lg" />
+            <div className="hidden md:flex items-center gap-1">
+              {[...Array(5)].map((_, idx) => (
+                <Star key={idx} className="w-3 h-3 fill-gold text-gold" />
+              ))}
+            </div>
+            <span className="text-[11px] sm:text-xs text-gray-200">
+              <span className="hidden sm:inline">Featuring Trust On Top Review Platforms</span>
+              <span className="sm:hidden">Trust On Top Review Platforms</span>
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5 text-[11px] sm:text-xs">
+            {(cms?.contact_email?.trim() || "info@beyondbookpublishing.com") && (
+              <a
+                href={`mailto:${cms?.contact_email?.trim() || "info@beyondbookpublishing.com"}`}
+                className="flex items-center gap-1.5 text-gray-100 hover:text-gold transition-colors font-semibold"
+                id="top-header-email"
+              >
+                <Mail className="w-3.5 h-3.5 text-gold flex-shrink-0" />
+                <span>{cms?.contact_email?.trim() || "info@beyondbookpublishing.com"}</span>
+              </a>
+            )}
+            {(cms?.header_phone?.trim() || cms?.phone_number?.trim() || "+1 (800) 555-0199") && (
+              <a
+                href={`tel:${(cms?.header_phone?.trim() || cms?.phone_number?.trim() || "+1 (800) 555-0199").replace(/\s/g, "")}`}
+                className="flex items-center gap-1.5 text-gold hover:text-white transition-colors font-bold"
+                id="top-header-phone"
+              >
+                <Phone className="w-3.5 h-3.5 text-gold flex-shrink-0" />
+                <span>{cms?.header_phone?.trim() || cms?.phone_number?.trim() || "+1 (800) 555-0199"}</span>
+              </a>
+            )}
+          </div>
         </div>
       </div>
 

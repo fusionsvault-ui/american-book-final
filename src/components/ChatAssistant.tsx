@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { X, Send, Shield, Sparkles, Minus, CheckCheck } from "lucide-react";
+import { X, Send, Shield, Sparkles, Minus, CheckCheck, Phone } from "lucide-react";
 import { useCMS } from "./CMSContext";
 import { detectVisitorGeo, VisitorGeo } from "../lib/geo";
 import { submitLead } from "../lib/leads";
@@ -47,8 +47,13 @@ export const ChatAssistant: React.FC = () => {
     if (typeof window !== "undefined") return localStorage.getItem("bbp_visitor_email") || "";
     return "";
   });
+  const [visitorPhone, setVisitorPhone] = useState(() => {
+    if (typeof window !== "undefined") return localStorage.getItem("bbp_visitor_phone") || "";
+    return "";
+  });
   const [showContactForm, setShowContactForm] = useState(false);
   const [contactSavedNotice, setContactSavedNotice] = useState(false);
+  const [isTyping, setIsTyping] = useState(false);
 
   // Silent background geolocation metadata for Admin CRM only (never displayed to visitor)
   const [geo, setGeo] = useState<VisitorGeo>({
@@ -64,6 +69,7 @@ export const ChatAssistant: React.FC = () => {
   const isOpenRef = useRef(isOpen);
   const lastSeenAgentCountRef = useRef(0);
   const hasSeededWelcomeRef = useRef(false);
+  const agentConnectedRef = useRef(false);
 
   useEffect(() => {
     isOpenRef.current = isOpen;
@@ -169,9 +175,27 @@ export const ChatAssistant: React.FC = () => {
     let unsub: (() => void) | undefined;
     let cancelled = false;
 
+    const buildWelcomeMessage = (): ChatMessage => ({
+      id: `welcome_${sessionId}`,
+      sessionId,
+      from: "agent",
+      text:
+        agentProfile.welcomeMessage ||
+        "Hello! Welcome to Beyond Book Publishing. Tell me about your book idea or manuscript!",
+      timestamp: new Date(0).toISOString(),
+    });
+
     const mergeIncomingMessages = (incoming: ChatMessage[]) => {
       if (cancelled || incoming.length === 0) return;
       const byId = new Map<string, ChatMessage>();
+
+      // Preserve welcome greeting so first-message snapshot never wipes it out
+      const hasAnyGreeting = incoming.some((m) => m.id?.startsWith("welcome_"));
+      if (!hasAnyGreeting) {
+        const w = buildWelcomeMessage();
+        byId.set(w.id, w);
+      }
+
       for (const m of incoming) {
         const key = m.id || `${m.from}_${m.timestamp}_${m.text}`;
         byId.set(key, {
@@ -188,7 +212,15 @@ export const ChatAssistant: React.FC = () => {
       setMessages(sorted);
       hasSeededWelcomeRef.current = true;
 
-      const agentCount = sorted.filter((m) => m.from === "agent").length;
+      // If a real human admin (non-auto, non-welcome) replied, stop auto-replies permanently
+      const hasHumanReply = sorted.some(
+        (m) => m.from === "agent" && !m.id.startsWith("welcome_") && !m.id.startsWith("auto_")
+      );
+      if (hasHumanReply) {
+        agentConnectedRef.current = true;
+      }
+
+      const agentCount = sorted.filter((m) => m.from === "agent" && !m.id.startsWith("welcome_")).length;
       if (!isOpenRef.current) {
         const diff = Math.max(0, agentCount - lastSeenAgentCountRef.current);
         if (diff > 0) setUnreadCount(diff);
@@ -197,10 +229,12 @@ export const ChatAssistant: React.FC = () => {
       }
     };
 
+    let unsubSession: (() => void) | undefined;
+
     (async () => {
       try {
         const { db } = await import("../lib/firebase");
-        const { collection, onSnapshot, query, where } = await import("firebase/firestore");
+        const { collection, doc, onSnapshot, query, where } = await import("firebase/firestore");
         if (cancelled) return;
 
         const q = query(collection(db, "chat_messages"), where("sessionId", "==", sessionId));
@@ -220,6 +254,17 @@ export const ChatAssistant: React.FC = () => {
             // Fallback handled by initial API fetch
           }
         );
+
+        unsubSession = onSnapshot(
+          doc(db, "visitor_sessions", sessionId),
+          (snap) => {
+            if (cancelled || !snap.exists()) return;
+            if (snap.data()?.agentConnected) {
+              agentConnectedRef.current = true;
+            }
+          },
+          () => {}
+        );
       } catch (e) {}
     })();
 
@@ -236,6 +281,7 @@ export const ChatAssistant: React.FC = () => {
     return () => {
       cancelled = true;
       if (unsub) unsub();
+      if (unsubSession) unsubSession();
     };
   }, []);
 
@@ -244,7 +290,7 @@ export const ChatAssistant: React.FC = () => {
     if (isOpen && messagesBoxRef.current) {
       messagesBoxRef.current.scrollTop = messagesBoxRef.current.scrollHeight;
     }
-  }, [messages, isOpen]);
+  }, [messages, isOpen, isTyping]);
 
   // Open Chat Window
   const handleOpenChat = () => {
@@ -299,12 +345,14 @@ export const ChatAssistant: React.FC = () => {
           lastMessage: msg.text,
           visitorName: displayName,
           email: visitorEmail || "",
+          phone: visitorPhone || "",
           country: geo.country || "Global",
           countryCode: geo.countryCode || "",
           flag: geo.flag || "🌐",
           city: geo.city || "",
           region: geo.region || "",
           ip: geo.ip || "",
+          lastMessageAt: msg.timestamp,
           isOnline: true,
         },
         { merge: true }
@@ -318,6 +366,25 @@ export const ChatAssistant: React.FC = () => {
         body: JSON.stringify(payload),
       });
     } catch (e) {}
+  };
+
+  const buildConsultantReply = (userText: string): string => {
+    const t = userText.toLowerCase();
+    const contactPhone = cms.header_phone || cms.phone_number || "+1 (800) 555-0199";
+    const contactEmail = cms.contact_email || "info@beyondbookpublishing.com";
+    if (t.includes("ghostwrit") || t.includes("write") || t.includes("idea")) {
+      return `We pair you directly with an experienced in-house ghostwriter in your genre—with full confidentiality (NDA) and 100% copyright & royalty ownership. What genre or approximate page/word count do you have in mind?`;
+    }
+    if (t.includes("manuscript") || t.includes("edit") || t.includes("proofread")) {
+      return `Wonderful! Whether your manuscript needs developmental editing, proofreading, custom cover design, or full publishing on Amazon KDP & Barnes & Noble, you keep 100% of your royalties. About how many words is your manuscript?`;
+    }
+    if (t.includes("quote") || t.includes("price") || t.includes("cost") || t.includes("package")) {
+      return `Our publishing and writing packages are transparent with zero hidden fees and 100% author royalties. Share your email or phone above and tell us which service you need (Writing, Editing, Publishing, or Marketing) so we can prepare a tailored breakdown right away.`;
+    }
+    if (t.includes("amazon") || t.includes("publish") || t.includes("self-publish") || t.includes("distribution")) {
+      return `We handle end-to-end formatting, ISBN & copyright setup, custom cover design, and global distribution across Amazon KDP, IngramSpark, Barnes & Noble, and Apple Books—while you retain 100% of all royalties. Would you like a free publishing roadmap sent to your email?`;
+    }
+    return `Thank you for reaching out to Beyond Book Publishing! A senior publishing advisor has received your message. You can share your Name, Email & Phone above (or reach us anytime at ${contactEmail} / ${contactPhone}) and tell us a little about your book project.`;
   };
 
   const handleSendMessage = async (textToSend?: string) => {
@@ -344,19 +411,38 @@ export const ChatAssistant: React.FC = () => {
     setIsSending(false);
 
     if (!visitorEmail && !hadUserMessageBefore) {
-      setTimeout(() => {
-        setShowContactForm(true);
-      }, 900);
+      setShowContactForm(true);
+    }
+
+    // Immediate helpful response only if a live human consultant hasn't joined yet
+    if (!agentConnectedRef.current) {
+      setIsTyping(true);
+      setTimeout(async () => {
+        setIsTyping(false);
+        if (agentConnectedRef.current) return;
+        const autoReply: ChatMessage = {
+          id: `auto_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          sessionId,
+          from: "agent",
+          text: buildConsultantReply(text),
+          timestamp: new Date().toISOString(),
+        };
+        setMessages((prev) =>
+          prev.some((m) => m.id === autoReply.id) ? prev : [...prev, autoReply]
+        );
+        await postMessageToServer(autoReply);
+      }, 950);
     }
   };
 
   const handleSaveContact = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!visitorName.trim() && !visitorEmail.trim()) return;
+    if (!visitorName.trim() && !visitorEmail.trim() && !visitorPhone.trim()) return;
 
     if (typeof window !== "undefined") {
       localStorage.setItem("bbp_visitor_name", visitorName);
       localStorage.setItem("bbp_visitor_email", visitorEmail);
+      localStorage.setItem("bbp_visitor_phone", visitorPhone);
     }
 
     const sessionId = getSessionId();
@@ -369,7 +455,9 @@ export const ChatAssistant: React.FC = () => {
         doc(db, "visitor_sessions", sessionId),
         {
           visitorName: displayName,
-          email: visitorEmail,
+          email: visitorEmail.trim(),
+          phone: visitorPhone.trim(),
+          lastSeen: new Date().toISOString(),
         },
         { merge: true }
       );
@@ -382,7 +470,8 @@ export const ChatAssistant: React.FC = () => {
         body: JSON.stringify({
           sessionId,
           visitorName: displayName,
-          email: visitorEmail,
+          email: visitorEmail.trim(),
+          phone: visitorPhone.trim(),
           country: geo.country,
           countryCode: geo.countryCode,
           flag: geo.flag,
@@ -397,6 +486,7 @@ export const ChatAssistant: React.FC = () => {
       await submitLead({
         name: displayName,
         email: visitorEmail.trim(),
+        phone: visitorPhone.trim(),
         service: "Live Chat Signup",
         message: latestUserMessage || "Visitor submitted contact information inside Live Chat.",
         source: "live-chat-contact",
@@ -525,6 +615,16 @@ export const ChatAssistant: React.FC = () => {
             <div className="flex items-center gap-1">
               <button
                 type="button"
+                onClick={() => setShowContactForm((v) => !v)}
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                  showContactForm ? "bg-gold text-navy" : "text-gray-300 hover:text-white hover:bg-white/10"
+                }`}
+                title="Leave Name, Email & Phone"
+              >
+                <Phone className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
                 onClick={handleCloseChat}
                 className="p-1.5 text-gray-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
                 title="Minimize chat"
@@ -544,18 +644,18 @@ export const ChatAssistant: React.FC = () => {
 
           {/* Optional Inline Lead Info Box */}
           {showContactForm && (
-            <div className="bg-amber-50/90 border-b border-amber-200 p-3 text-xs animate-in fade-in duration-200">
+            <div className="bg-amber-50/95 border-b border-amber-200 p-3 text-xs animate-in fade-in duration-200">
               <div className="flex items-center justify-between mb-1.5">
                 <span className="font-bold text-navy flex items-center gap-1">
                   <Sparkles className="w-3.5 h-3.5 text-gold" />
-                  <span>Where can we email your quote?</span>
+                  <span>Where can we send your quote?</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowContactForm(false)}
-                  className="text-gray-400 hover:text-gray-600 text-[10px] cursor-pointer"
+                  className="text-gray-500 hover:text-gray-800 text-[10px] cursor-pointer"
                 >
-                  Skip
+                  Hide
                 </button>
               </div>
               <form onSubmit={handleSaveContact} className="space-y-1.5">
@@ -575,11 +675,18 @@ export const ChatAssistant: React.FC = () => {
                     className="border border-gray-300 rounded-lg px-2 py-1 text-xs outline-none focus:border-navy bg-white text-gray-800"
                   />
                 </div>
+                <input
+                  type="tel"
+                  value={visitorPhone}
+                  onChange={(e) => setVisitorPhone(e.target.value)}
+                  placeholder="Phone Number (Optional)"
+                  className="w-full border border-gray-300 rounded-lg px-2 py-1 text-xs outline-none focus:border-navy bg-white text-gray-800"
+                />
                 <div className="flex items-center justify-between pt-0.5">
-                  <span className="text-[10px] text-gray-500">
+                  <span className="text-[10px] text-gray-600">
                     {contactSavedNotice
                       ? "Saved! Consultant will follow up."
-                      : "We respect author confidentiality."}
+                      : "We respect 100% author confidentiality."}
                   </span>
                   <button
                     type="submit"
@@ -656,6 +763,19 @@ export const ChatAssistant: React.FC = () => {
                 </div>
               );
             })}
+
+            {isTyping && (
+              <div className="flex gap-2 items-end justify-start">
+                <img
+                  src={agentProfile.avatar}
+                  alt={agentProfile.name}
+                  className="w-7 h-7 rounded-full object-cover border border-gold flex-shrink-0 mb-1"
+                />
+                <div className="bg-white border border-gray-200 rounded-2xl rounded-bl-xs px-3.5 py-2.5 text-xs text-gray-500 italic shadow-xs">
+                  {agentProfile.name?.split(" ")[0] || "Consultant"} is typing...
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Quick Suggestion Chips */}

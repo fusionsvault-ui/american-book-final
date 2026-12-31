@@ -125,6 +125,17 @@ export interface HostingSettings {
   clientNotes?: string;
 }
 
+export interface RedirectRule {
+  id: string;
+  from: string;
+  to: string;
+  type: 301 | 302;
+  enabled?: boolean;
+  note?: string;
+  hits?: number;
+  createdAt?: string;
+}
+
 export interface AgentProfileSettings {
   name: string;
   role: string;
@@ -133,4 +144,5 @@ export interface AgentProfileSettings {
   department?: string;
   statusText?: string;
 }
+
 

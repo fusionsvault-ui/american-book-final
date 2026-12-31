@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "wouter";
 import { Sparkles, Quote, ArrowRight, CheckCircle2 } from "lucide-react";
+import { sanitizeEditorHtml } from "./VisualEditor";
 
 interface ArticleRendererProps {
   content: string;
@@ -240,6 +241,21 @@ function parseBlocks(rawContent: string): ContentBlock[] {
 }
 
 export const ArticleRenderer: React.FC<ArticleRendererProps> = ({ content }) => {
+  const trimmed = (content || "").trim();
+  const isHtmlContent = /^<(?:p|h[1-6]|div|ul|ol|blockquote|section|article|figure|strong|em|a|hr|table)\b/i.test(
+    trimmed
+  );
+
+  if (isHtmlContent) {
+    const cleanHtml = sanitizeEditorHtml(trimmed);
+    return (
+      <div
+        className="article-body font-sans text-gray-800 space-y-5 leading-relaxed [&_h1]:text-3xl [&_h1]:md:text-4xl [&_h1]:font-serif [&_h1]:font-black [&_h1]:text-navy [&_h1]:mt-8 [&_h1]:mb-4 [&_h2]:text-2xl [&_h2]:md:text-3xl [&_h2]:font-serif [&_h2]:font-black [&_h2]:text-navy [&_h2]:mt-10 [&_h2]:mb-4 [&_h2]:pt-6 [&_h2]:border-t [&_h2]:border-gray-150 [&_h3]:text-xl [&_h3]:md:text-2xl [&_h3]:font-serif [&_h3]:font-bold [&_h3]:text-navy [&_h3]:mt-7 [&_h3]:mb-3 [&_h4]:text-lg [&_h4]:font-serif [&_h4]:font-bold [&_h4]:text-navy [&_h4]:mt-5 [&_h4]:mb-2 [&_p]:text-base [&_p]:md:text-lg [&_p]:font-normal [&_p]:text-gray-800 [&_p]:leading-relaxed [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-2 [&_ul]:my-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:space-y-2 [&_ol]:my-4 [&_blockquote]:my-6 [&_blockquote]:bg-amber-50/70 [&_blockquote]:border-l-4 [&_blockquote]:border-gold [&_blockquote]:rounded-r-xl [&_blockquote]:p-5 [&_blockquote]:italic [&_a]:text-navy [&_a]:font-semibold [&_a]:underline [&_a]:decoration-gold [&_a]:decoration-2 [&_strong]:font-bold [&_strong]:text-navy"
+        dangerouslySetInnerHTML={{ __html: cleanHtml }}
+      />
+    );
+  }
+
   const blocks = parseBlocks(content);
 
   return (

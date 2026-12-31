@@ -4,7 +4,6 @@ import { Layout } from "../components/Layout";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { ArticleRenderer, slugifyHeading } from "../components/ArticleRenderer";
 import { useCMS } from "../components/CMSContext";
-import { BLOG_POSTS } from "../data/websiteData";
 import { BlogPostItem } from "../types";
 import { QuoteModal } from "../components/QuoteModal";
 import {
@@ -27,7 +26,7 @@ import {
 
 export const BlogPost: React.FC = () => {
   const { data: cms } = useCMS();
-  const allPosts = cms.blogs && cms.blogs.length > 0 ? cms.blogs : BLOG_POSTS;
+  const allPosts = cms.blogs || [];
 
   const [match, params] = useRoute<{ slug: string }>("/blog/:slug");
   const [quoteModalOpen, setQuoteModalOpen] = useState(false);
@@ -40,9 +39,18 @@ export const BlogPost: React.FC = () => {
     return allPosts.find((p) => p.slug === slug);
   }, [slug, allPosts]);
 
-  // Extract H2 headings for Table of Contents
+  // Extract H2 headings for Table of Contents (supports Markdown ## and Visual Editor <h2>)
   const headings = useMemo(() => {
     if (!post) return [];
+    const htmlMatches = Array.from(post.content.matchAll(/<h2[^>]*>(.*?)<\/h2>/gi)).map((m) =>
+      m[1].replace(/<[^>]+>/g, "").trim()
+    );
+    if (htmlMatches.length > 0) {
+      return htmlMatches.filter(Boolean).map((text) => ({
+        text,
+        id: slugifyHeading(text),
+      }));
+    }
     return post.content
       .split("\n")
       .filter((line) => line.trim().startsWith("## "))
@@ -140,6 +148,9 @@ export const BlogPost: React.FC = () => {
     <Layout
       title={post.metaTitle || `${post.title} - Beyond Book Publishing`}
       description={post.metaDesc || post.excerpt}
+      keywords={post.focusKeywords}
+      noindex={post.noindex}
+      ogImage={post.img}
       schemaMarkup={post.schemaMarkup || JSON.stringify(articleSchema)}
     >
 
@@ -237,7 +248,11 @@ export const BlogPost: React.FC = () => {
               <div className="rounded-2xl overflow-hidden shadow-md border border-gray-200 aspect-[16/9] max-h-[520px] bg-navy relative">
                 <img
                   src={post.img}
-                  alt={post.title}
+                  alt={post.imgAlt || post.title}
+                  fetchPriority="high"
+                  decoding="async"
+                  width={1200}
+                  height={675}
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -476,7 +491,11 @@ export const BlogPost: React.FC = () => {
                       <div className="aspect-video relative overflow-hidden bg-navy">
                         <img
                           src={relPost.img}
-                          alt={relPost.title}
+                          alt={relPost.imgAlt || relPost.title}
+                          loading="lazy"
+                          decoding="async"
+                          width={600}
+                          height={338}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
                         <span className="absolute top-3 left-3 bg-gold text-navy text-[10px] font-black uppercase px-2 py-0.5 rounded shadow-xs">

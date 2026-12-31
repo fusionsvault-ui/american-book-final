@@ -7,6 +7,7 @@ import { SERVICES } from "../data/servicesData";
 import { Search, ChevronRight, CheckCircle2, Star } from "lucide-react";
 import { BookCarousel } from "../components/BookCarousel";
 import { Breadcrumbs } from "../components/Breadcrumbs";
+import { ExtraPageContent } from "../components/ExtraPageContent";
 
 export const ServicesList: React.FC = () => {
   const { data: cms } = useCMS();
@@ -220,6 +221,8 @@ export const ServicesList: React.FC = () => {
           </button>
         </div>
       </section>
+
+      <ExtraPageContent pageKey="services" />
 
       <QuoteModal
         open={modalOpen}

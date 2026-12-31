@@ -14,11 +14,19 @@
     <!-- Preload Above-the-Fold Hero Background for Fast Mobile LCP -->
     <link rel="preload" as="image" href="/bg-hero.webp" type="image/webp" fetchpriority="high" />
 
-    <!-- Clean Google Fonts with Swap (No Media-Print Reflow Jump) -->
+    <!-- Non-Blocking Google Fonts with Swap (Eliminates Render-Blocking CSS Delay) -->
     <link
-      rel="stylesheet"
+      rel="preload"
+      as="style"
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,900;1,400&display=swap"
+      onload="this.onload=null;this.rel='stylesheet'"
     />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;0,900;1,400&display=swap"
+      />
+    </noscript>
 
     <title>Beyond Book Publishing | Professional Ghostwriting, Editing &amp; Book Publishing</title>
     <meta
@@ -61,12 +69,6 @@
           "@id": "https://beyondbookpublishing.com/#organization",
           "name": "Beyond Book Publishing",
           "url": "https://beyondbookpublishing.com",
-          "sameAs": [
-            "https://facebook.com/BeyondBookPublishing",
-            "https://twitter.com/BeyondBookPub",
-            "https://instagram.com/beyondbookpublishing",
-            "https://linkedin.com/company/beyond-book-publishing"
-          ],
           "contactPoint": {
             "@type": "ContactPoint",
             "telephone": "+1-800-555-0199",

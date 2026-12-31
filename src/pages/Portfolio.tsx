@@ -4,6 +4,7 @@ import { Layout } from "../components/Layout";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { QuoteModal } from "../components/QuoteModal";
 import { PortfolioShowcase } from "../components/PortfolioShowcase";
+import { ExtraPageContent } from "../components/ExtraPageContent";
 
 export const Portfolio: React.FC = () => {
   const { data: cms } = useCMS();
@@ -63,6 +64,8 @@ export const Portfolio: React.FC = () => {
           </button>
         </div>
       </section>
+
+      <ExtraPageContent pageKey="portfolio" />
 
       <QuoteModal
         open={modalOpen}

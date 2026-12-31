@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { BlogPostItem, PortfolioBookItem, PricingPackageItem, TestimonialItem, CustomPageItem, HostingSettings, AgentProfileSettings } from "../types";
-import { BLOG_POSTS, PORTFOLIO_BOOKS, PRICING_PACKAGES, TESTIMONIALS } from "../data/websiteData";
+import { BlogPostItem, PortfolioBookItem, PricingPackageItem, TestimonialItem, CustomPageItem, HostingSettings, AgentProfileSettings, RedirectRule } from "../types";
+import { PORTFOLIO_BOOKS, PRICING_PACKAGES, TESTIMONIALS } from "../data/websiteData";
 import { SERVICES, ServiceItem } from "../data/servicesData";
 
 export interface CMSData {
@@ -131,11 +131,137 @@ export interface CMSData {
   testimonials: TestimonialItem[];
   portfolioBooks: PortfolioBookItem[];
   custom_pages?: CustomPageItem[];
+  redirects?: RedirectRule[];
+  page_extra_sections?: Record<string, string>;
   hosting_settings?: HostingSettings;
   agent_profile?: AgentProfileSettings;
 }
 
-export const CONTENT_VERSION = "2026-12-09-nav-pricing-v4";
+export const CONTENT_VERSION = "2026-12-31-wp-seo-v5";
+
+export const LEGACY_DELETED_BLOG_SLUGS = new Set([
+  "ultimate-blueprint-self-publishing-2026",
+  "how-to-hire-elite-ghostwriter-framework",
+  "anatomy-of-a-bestselling-book-cover",
+  "developmental-editing-vs-copy-editing-proofreading",
+  "amazon-kdp-vs-ingramspark-hybrid-guide",
+  "writing-a-captivating-memoir-guide",
+  "book-marketing-that-generates-real-royalties",
+  "the-authority-author-business-book-strategy",
+  "audiobook-production-acx-findaway-guide",
+  "childrens-book-publishing-playbook",
+]);
+
+export const LEGACY_BLOG_REDIRECTS: RedirectRule[] = [
+  {
+    id: "redir-blog-index",
+    from: "/blog",
+    to: "/",
+    type: 301,
+    enabled: true,
+    note: "Deleted legacy blog index -> Home",
+    createdAt: "2026-12-31",
+  },
+  {
+    id: "redir-blog-1",
+    from: "/blog/ultimate-blueprint-self-publishing-2026",
+    to: "/",
+    type: 301,
+    enabled: true,
+    note: "Deleted legacy blog post -> Home",
+    createdAt: "2026-12-31",
+  },
+  {
+    id: "redir-blog-2",
+    from: "/blog/how-to-hire-elite-ghostwriter-framework",
+    to: "/",
+    type: 301,
+    enabled: true,
+    note: "Deleted legacy blog post -> Home",
+    createdAt: "2026-12-31",
+  },
+  {
+    id: "redir-blog-3",
+    from: "/blog/anatomy-of-a-bestselling-book-cover",
+    to: "/",
+    type: 301,
+    enabled: true,
+    note: "Deleted legacy blog post -> Home",
+    createdAt: "2026-12-31",
+  },
+  {
+    id: "redir-blog-4",
+    from: "/blog/developmental-editing-vs-copy-editing-proofreading",
+    to: "/",
+    type: 301,
+    enabled: true,
+    note: "Deleted legacy blog post -> Home",
+    createdAt: "2026-12-31",
+  },
+  {
+    id: "redir-blog-5",
+    from: "/blog/amazon-kdp-vs-ingramspark-hybrid-guide",
+    to: "/",
+    type: 301,
+    enabled: true,
+    note: "Deleted legacy blog post -> Home",
+    createdAt: "2026-12-31",
+  },
+  {
+    id: "redir-blog-6",
+    from: "/blog/writing-a-captivating-memoir-guide",
+    to: "/",
+    type: 301,
+    enabled: true,
+    note: "Deleted legacy blog post -> Home",
+    createdAt: "2026-12-31",
+  },
+  {
+    id: "redir-blog-7",
+    from: "/blog/book-marketing-that-generates-real-royalties",
+    to: "/",
+    type: 301,
+    enabled: true,
+    note: "Deleted legacy blog post -> Home",
+    createdAt: "2026-12-31",
+  },
+  {
+    id: "redir-blog-8",
+    from: "/blog/the-authority-author-business-book-strategy",
+    to: "/",
+    type: 301,
+    enabled: true,
+    note: "Deleted legacy blog post -> Home",
+    createdAt: "2026-12-31",
+  },
+  {
+    id: "redir-blog-9",
+    from: "/blog/audiobook-production-acx-findaway-guide",
+    to: "/",
+    type: 301,
+    enabled: true,
+    note: "Deleted legacy blog post -> Home",
+    createdAt: "2026-12-31",
+  },
+  {
+    id: "redir-blog-10",
+    from: "/blog/childrens-book-publishing-playbook",
+    to: "/",
+    type: 301,
+    enabled: true,
+    note: "Deleted legacy blog post -> Home",
+    createdAt: "2026-12-31",
+  },
+  {
+    id: "redir-testimonials",
+    from: "/testimonials",
+    to: "/faq",
+    type: 301,
+    enabled: true,
+    note: "Consolidated Testimonials -> FAQ & Portfolio",
+    createdAt: "2026-12-31",
+  },
+];
 
 export const fallbackCMSData: CMSData = {
   content_version: CONTENT_VERSION,
@@ -191,10 +317,10 @@ export const fallbackCMSData: CMSData = {
   contact_email: "info@beyondbookpublishing.com",
   office_address: "Beyond Book Publishing Suite, Manhattan, New York, NY, USA",
   working_hours: "Monday - Friday: 9:00 AM - 6:00 PM EST",
-  facebook_url: "https://facebook.com/BeyondBookPublishing",
-  twitter_url: "https://twitter.com/BeyondBookPub",
-  instagram_url: "https://instagram.com/beyondbookpublishing",
-  linkedin_url: "https://linkedin.com/company/beyond-book-publishing",
+  facebook_url: "",
+  twitter_url: "",
+  instagram_url: "",
+  linkedin_url: "",
 
   hero_eyebrow: "Become A Self-Published Author:",
   hero_headline: "Control Your Work, Share Your Voice, And Keep 100% Of Your Royalties",
@@ -248,6 +374,7 @@ export const fallbackCMSData: CMSData = {
   logo_subtext: "Publishing",
   logo_domain_text: "BeyondBookpublishing.com",
   header_phone: "+1 (800) 555-0199",
+  header_show_phone: true,
   header_cta_text: "Contact With Our Expert",
   nav_links: [
     { label: "Home", href: "/" },
@@ -262,13 +389,14 @@ export const fallbackCMSData: CMSData = {
   admin_username: "admin",
   admin_password: "RRAdmin786110@seo",
 
-  blogs: BLOG_POSTS,
+  blogs: [],
   services: SERVICES,
   pricingPackages: PRICING_PACKAGES,
   testimonials: TESTIMONIALS,
   portfolioBooks: PORTFOLIO_BOOKS,
-  header_show_phone: false,
   custom_pages: [],
+  redirects: LEGACY_BLOG_REDIRECTS,
+  page_extra_sections: {},
   hosting_settings: {
     planName: "Enterprise NVMe SSD Cloud Hosting",
     startDate: "2026-10-12",
@@ -308,7 +436,7 @@ export interface CMSContextType {
 
 const CMSContext = createContext<CMSContextType | undefined>(undefined);
 
-const CMS_CACHE_KEY = "bbp_cms_cache_v9";
+const CMS_CACHE_KEY = "bbp_cms_cache_v10";
 
 const DELETED_SERVICE_SLUGS = new Set([
   "book-trailer",
@@ -348,7 +476,7 @@ const fixWebpStatic = (url?: string): string => {
 };
 
 const mergeCMSDataStatic = (remote: Partial<CMSData>, base: CMSData = fallbackCMSData): CMSData => {
-  const isVerbatimUpgrade = remote.content_version !== CONTENT_VERSION;
+  const isVerbatimUpgrade = !remote.content_version || remote.content_version < "2026-12-09";
 
   // 1. Clean deleted services, migrate renamed slugs, and guarantee latest verbatim editorialContent
   let mergedServices: ServiceItem[] = base.services;
@@ -401,28 +529,61 @@ const mergeCMSDataStatic = (remote: Partial<CMSData>, base: CMSData = fallbackCM
     mergedServices = ordered;
   }
 
-  // 2. Upgrade slow legacy Unsplash/old blog thumbnails & stale internal service links
-  const mergedBlogs: BlogPostItem[] =
-    remote.blogs && remote.blogs.length > 0
-      ? remote.blogs.map((remoteBlog, idx) => {
-          const baseBlog = base.blogs.find((b) => b.slug === remoteBlog.slug) || base.blogs[idx];
-          const resolvedImg =
-            baseBlog && (isVerbatimUpgrade || !remoteBlog.img || remoteBlog.img.includes("images.unsplash.com") || remoteBlog.img === "/gal-social-2.webp")
-              ? baseBlog.img
-              : remoteBlog.img;
-          const fixedContent = remoteBlog.content
-            ? remoteBlog.content
-                .replace(/\/services\/biography-writing/g, "/services/autobiography-publishing")
-                .replace(/\/services\/ebook-publishing-publishing/g, "/services/ebook-publishing")
-                .replace(/\/services\/social-media-marketing/g, "/services/book-marketing")
-                .replace(/\/services\/audiobook-production/g, "/services/audiobook-publishing")
-                .replace(/\/services\/(copy-editing|proofreading)\b/g, "/services/book-editing-and-proofreading")
-                .replace(/\/services\/print-on-demand\b/g, "/services/book-publishing")
-                .replace(/\/services\/book-trailer\b/g, "/services/book-marketing")
-            : baseBlog?.content || "";
-          return { ...remoteBlog, img: resolvedImg, content: fixedContent };
-        })
-      : base.blogs;
+  // 2. Legacy blog cleanup: strip deleted legacy default posts when upgrading or keep exact saved CMS blogs (never resurrect deleted blogs)
+  const isBlogCleanupUpgrade = !remote.content_version || remote.content_version < "2026-12-31-wp-seo-v5";
+  const rawRemoteBlogs: BlogPostItem[] = Array.isArray(remote.blogs) ? remote.blogs : [];
+  const filteredRemoteBlogs = isBlogCleanupUpgrade
+    ? rawRemoteBlogs.filter((b) => !LEGACY_DELETED_BLOG_SLUGS.has((b.slug || "").trim()))
+    : rawRemoteBlogs;
+
+  const mergedBlogs: BlogPostItem[] = filteredRemoteBlogs.map((remoteBlog) => {
+    const fixedContent = remoteBlog.content
+      ? remoteBlog.content
+          .replace(/\/services\/biography-writing/g, "/services/autobiography-publishing")
+          .replace(/\/services\/ebook-publishing-publishing/g, "/services/ebook-publishing")
+          .replace(/\/services\/social-media-marketing/g, "/services/book-marketing")
+          .replace(/\/services\/audiobook-production/g, "/services/audiobook-publishing")
+          .replace(/\/services\/(copy-editing|proofreading)\b/g, "/services/book-editing-and-proofreading")
+          .replace(/\/services\/print-on-demand\b/g, "/services/book-publishing")
+          .replace(/\/services\/book-trailer\b/g, "/services/book-marketing")
+      : "";
+    return { ...remoteBlog, content: fixedContent };
+  });
+
+  // 2b. Merge redirects cleanly (seed deleted legacy blog redirects once on upgrade, preserve any user edits/deletions afterward)
+  const normalizeRedirectPath = (p: string) => {
+    const trimmed = (p || "").trim();
+    if (!trimmed) return "/";
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    const withLeading = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+    return withLeading.length > 1 ? withLeading.replace(/\/+$/, "") : "/";
+  };
+
+  let mergedRedirects: RedirectRule[] = Array.isArray(remote.redirects)
+    ? remote.redirects
+    : LEGACY_BLOG_REDIRECTS;
+  if (isBlogCleanupUpgrade) {
+    const existingFroms = new Set(
+      (Array.isArray(remote.redirects) ? remote.redirects : []).map((r) =>
+        normalizeRedirectPath(r.from).toLowerCase()
+      )
+    );
+    const missingLegacy = LEGACY_BLOG_REDIRECTS.filter(
+      (lr) => !existingFroms.has(normalizeRedirectPath(lr.from).toLowerCase())
+    );
+    mergedRedirects = [
+      ...(Array.isArray(remote.redirects) ? remote.redirects : []),
+      ...missingLegacy,
+    ];
+  }
+
+  // Clear stale custom_sitemap_xml referencing deleted legacy blog posts or /testimonials
+  const resolvedCustomSitemap =
+    remote.custom_sitemap_xml &&
+    (remote.custom_sitemap_xml.includes("ultimate-blueprint-self-publishing-2026") ||
+      remote.custom_sitemap_xml.includes("/testimonials"))
+      ? ""
+      : remote.custom_sitemap_xml || "";
 
   // 3. Upgrade legacy Unsplash testimonial avatars to crisp local avatars
   const mergedTestimonials: TestimonialItem[] =
@@ -520,6 +681,12 @@ const mergeCMSDataStatic = (remote: Partial<CMSData>, base: CMSData = fallbackCM
     about_intro_img: resolvedAboutImg,
     blogs: mergedBlogs,
     services: mergedServices,
+    redirects: mergedRedirects,
+    custom_sitemap_xml: resolvedCustomSitemap,
+    page_extra_sections:
+      remote.page_extra_sections && typeof remote.page_extra_sections === "object"
+        ? remote.page_extra_sections
+        : base.page_extra_sections || {},
     favicon_url:
       !remote.favicon_url || remote.favicon_url === "/favicon.ico"
         ? base.favicon_url
@@ -532,7 +699,7 @@ const mergeCMSDataStatic = (remote: Partial<CMSData>, base: CMSData = fallbackCM
     testimonials: mergedTestimonials,
     portfolioBooks: mergedPortfolio,
     custom_pages: Array.isArray(remote.custom_pages) ? remote.custom_pages : (base.custom_pages || []),
-    header_show_phone: remote.header_show_phone !== undefined ? remote.header_show_phone : false,
+    header_show_phone: remote.header_show_phone !== undefined ? remote.header_show_phone : true,
     hosting_settings: remote.hosting_settings ? { ...base.hosting_settings, ...remote.hosting_settings } : base.hosting_settings,
     agent_profile: resolvedAgentProfile,
   };
@@ -634,40 +801,49 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
     delete sanitizedPayload.admin_password;
 
-    // 1. Permanently Save to Firebase Firestore (merge preserves server-only fields)
-    try {
-      const { db } = await import("../lib/firebase");
-      const { doc, setDoc } = await import("firebase/firestore");
-      const cmsDocRef = doc(db, "cms", "website_content");
-      await setDoc(cmsDocRef, sanitizedPayload, { merge: true });
-      firestoreSuccess = true;
-      setDbConnected(true);
-      setSyncStatus("synced");
-    } catch (err) {
-      console.error("Failed to save CMS data to Firestore:", err);
-      setSyncStatus("offline");
-    }
+    // Apply optimistic state & local cache immediately so platform updates feel instant
+    const optimisticMerged = mergeCMSData(sanitizedPayload);
+    setData(optimisticMerged);
+    writeCachedCMS(optimisticMerged);
 
-    // 2. Synchronize with Server API to maintain server-side SEO files (sitemap, robots)
-    try {
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (authToken) headers.Authorization = `Bearer ${authToken}`;
-      const res = await fetch("/api/admin/content", {
-        method: "POST",
-        headers,
-        body: JSON.stringify(newData.admin_password ? { ...sanitizedPayload, admin_password: newData.admin_password } : sanitizedPayload),
-      });
-      if (res.ok) apiSuccess = true;
-    } catch (err) {
-      console.warn("Server backup sync warning:", err);
-    }
+    // 1. Permanently Save to Firebase Firestore + Synchronize Server API in parallel
+    const firestoreTask = (async () => {
+      try {
+        const { db } = await import("../lib/firebase");
+        const { doc, setDoc } = await import("firebase/firestore");
+        const cmsDocRef = doc(db, "cms", "website_content");
+        await setDoc(cmsDocRef, sanitizedPayload, { merge: true });
+        firestoreSuccess = true;
+        setDbConnected(true);
+        setSyncStatus("synced");
+      } catch (err) {
+        console.error("Failed to save CMS data to Firestore:", err);
+      }
+    })();
+
+    const apiTask = (async () => {
+      try {
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (authToken) headers.Authorization = `Bearer ${authToken}`;
+        const res = await fetch("/api/admin/content", {
+          method: "POST",
+          headers,
+          signal: AbortSignal.timeout(4500),
+          body: JSON.stringify(newData.admin_password ? { ...sanitizedPayload, admin_password: newData.admin_password } : sanitizedPayload),
+        });
+        if (res.ok) apiSuccess = true;
+      } catch (err) {
+        console.warn("Server backup sync warning:", err);
+      }
+    })();
+
+    await Promise.allSettled([firestoreTask, apiTask]);
 
     if (firestoreSuccess || apiSuccess) {
-      const merged = mergeCMSData(sanitizedPayload);
-      setData(merged);
-      writeCachedCMS(merged);
+      setSyncStatus("synced");
       return true;
     }
+    setSyncStatus("offline");
     return false;
   };
 
@@ -794,15 +970,7 @@ export const CMSProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     };
 
-    const isAdminRoute = typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
-    if (isAdminRoute) {
-      initFirestoreSync();
-    } else {
-      // Let critical above-the-fold UI paint first, then connect real-time Firestore listener
-      idleTimer = setTimeout(() => {
-        if (!isCancelled) initFirestoreSync();
-      }, 650);
-    }
+    initFirestoreSync();
 
     return () => {
       isCancelled = true;

@@ -5,6 +5,7 @@ import { Layout } from "../components/Layout";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { NotFound } from "./NotFound";
 import { QuoteModal } from "../components/QuoteModal";
+import { ArticleRenderer } from "../components/ArticleRenderer";
 import { Sparkles, Calendar, ArrowRight, ShieldCheck, CheckCircle2 } from "lucide-react";
 
 export const CustomPage: React.FC = () => {
@@ -22,7 +23,7 @@ export const CustomPage: React.FC = () => {
     return pSlug === cleanSlug;
   });
 
-  if (!page) {
+  if (!page || page.status === "draft") {
     return <NotFound />;
   }
 
@@ -44,6 +45,8 @@ export const CustomPage: React.FC = () => {
     <Layout
       title={page.metaTitle || `${page.title} | Beyond Book Publishing`}
       description={page.metaDesc || page.excerpt || `${page.title} - Beyond Book Publishing.`}
+      keywords={page.focusKeywords}
+      noindex={page.noindex}
       schemaMarkup={pageSchema}
     >
       {/* Hero Banner */}
@@ -91,18 +94,8 @@ export const CustomPage: React.FC = () => {
               </div>
             )}
 
-            {/* Custom Content Body (Supports paragraphs or HTML formatted content) */}
-            <div className="prose prose-slate max-w-none text-gray-700 leading-relaxed text-sm md:text-base space-y-5">
-              {page.content.includes("<") && page.content.includes(">") ? (
-                <div dangerouslySetInnerHTML={{ __html: page.content }} />
-              ) : (
-                page.content.split("\n\n").map((paragraph, idx) => (
-                  <p key={idx} className="leading-relaxed">
-                    {paragraph}
-                  </p>
-                ))
-              )}
-            </div>
+            {/* Custom Content Body (Supports WordPress Visual Editor HTML and Markdown) */}
+            <ArticleRenderer content={page.content || ""} />
 
             {/* Guaranteed Quality Callout */}
             <div className="mt-12 pt-8 border-t border-gray-100 grid grid-cols-1 md:grid-cols-2 gap-4">

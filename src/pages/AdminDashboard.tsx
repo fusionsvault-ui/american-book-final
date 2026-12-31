@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { Link } from "wouter";
 import { useCMS, CMSData, fallbackCMSData } from "../components/CMSContext";
-import { BlogPostItem, TestimonialItem, PortfolioBookItem, PricingPackageItem, CustomPageItem } from "../types";
+import { BlogPostItem, TestimonialItem, PortfolioBookItem, PricingPackageItem, CustomPageItem, RedirectRule } from "../types";
 import { ServiceItem, SERVICES } from "../data/servicesData";
-import { BLOG_POSTS } from "../data/websiteData";
 import { ArticleRenderer, slugifyHeading } from "../components/ArticleRenderer";
+import { VisualEditor } from "../components/VisualEditor";
+import { LEGACY_BLOG_REDIRECTS } from "../components/CMSContext";
+import { downloadSeoGuidePdf } from "../lib/seoGuidePdf";
 import { 
   LayoutDashboard, 
   FileText, 
@@ -76,6 +78,7 @@ import {
   Cpu,
   Activity,
   Wifi,
+  Shuffle,
 } from "lucide-react";
 
 interface LeadItem {
@@ -114,6 +117,7 @@ type AdminTab =
   | "dashboard" 
   | "posts" 
   | "pages"
+  | "redirects"
   | "services" 
   | "header_branding"
   | "live_chat"
@@ -192,34 +196,48 @@ export const AdminDashboard: React.FC = () => {
 
   // Post Editor State
   const [editingPost, setEditingPost] = useState<BlogPostItem | null>(null);
+  const [originalEditingPostSlug, setOriginalEditingPostSlug] = useState<string>("");
   const [isCreatingPost, setIsCreatingPost] = useState(false);
   const [postSearch, setPostSearch] = useState("");
   const [postCategoryFilter, setPostCategoryFilter] = useState("All");
   const [previewPostMode, setPreviewPostMode] = useState(false);
 
-  // Detailed Service Editor State (Full 15 Service Pages)
+  // Detailed Service Editor State (Full Service Pages)
   const [editingService, setEditingService] = useState<ServiceItem | null>(null);
   const [serviceSearch, setServiceSearch] = useState("");
 
-  // Custom Pages State (Add new dynamic pages, edit, duplicate & publish)
+  // Custom Pages & WordPress All Pages State
   const [editingCustomPage, setEditingCustomPage] = useState<CustomPageItem | null>(null);
   const [isCreatingCustomPage, setIsCreatingCustomPage] = useState(false);
+  const [previewCustomPageMode, setPreviewCustomPageMode] = useState(false);
   const [customPageSearch, setCustomPageSearch] = useState("");
+  const [pagesStatusFilter, setPagesStatusFilter] = useState<"all" | "published" | "draft" | "core">("all");
+  const [pagesSearch, setPagesSearch] = useState("");
 
-  // Pages Sub-tab State (Covers Custom Pages & all core pages on the website)
+  // Redirections (301/302) Manager State
+  const [redirectFrom, setRedirectFrom] = useState("");
+  const [redirectTo, setRedirectTo] = useState("/");
+  const [redirectType, setRedirectType] = useState<301 | 302>(301);
+  const [redirectNote, setRedirectNote] = useState("");
+  const [redirectSearch, setRedirectSearch] = useState("");
+  const [editingRedirectId, setEditingRedirectId] = useState<string | null>(null);
+  const [redirectFeedback, setRedirectFeedback] = useState("");
+
+  // Pages Sub-tab State (WordPress All Pages + Custom Pages + all core pages on the website)
   const [pagesSubTab, setPagesSubTab] = useState<
+    | "all"
     | "custom"
     | "home" 
     | "about" 
     | "services"
     | "portfolio"
     | "pricing"
-    | "testimonials"
+    | "faq"
     | "blog"
     | "contact" 
     | "policies"
     | "footer"
-  >("custom");
+  >("all");
 
   // Testimonials Editor State
   const [editingTestimonial, setEditingTestimonial] = useState<TestimonialItem | null>(null);
@@ -252,7 +270,7 @@ export const AdminDashboard: React.FC = () => {
   const [adminReplyText, setAdminReplyText] = useState("");
   const [isSendingReply, setIsSendingReply] = useState(false);
   const [chatSearchQuery, setChatSearchQuery] = useState("");
-  const [chatFilterTab, setChatFilterTab] = useState<"all" | "online">("all");
+  const [chatFilterTab, setChatFilterTab] = useState<"chats" | "online" | "all">("chats");
   const [chatRightTab, setChatRightTab] = useState<"visitor" | "agent_profile">("visitor");
   const [agentProfileSavedNotice, setAgentProfileSavedNotice] = useState(false);
   const [leadConvertedNotice, setLeadConvertedNotice] = useState(false);
@@ -261,6 +279,7 @@ export const AdminDashboard: React.FC = () => {
   const adminReplyInputRef = useRef<HTMLTextAreaElement>(null);
   const chatMessagesCacheRef = useRef<any[]>([]);
   const visitorSessionsCacheRef = useRef<Record<string, any>>({});
+  const isDirtyRef = useRef(false);
 
   // Helper: Deterministically merge cached Firestore messages + visitor sessions without jumping active chat
   const rebuildChatSessions = () => {
@@ -324,16 +343,22 @@ export const AdminDashboard: React.FC = () => {
         currentPage: sData.currentPage || existing?.currentPage || "/",
         notes: sData.notes || existing?.notes || "",
         messages: existing?.messages || [],
-        lastMessage: existing?.lastMessage || sData.lastMessage || "Active on site",
-        lastTimestamp: latestTs > 0 ? new Date(latestTs).toISOString() : new Date().toISOString(),
+        lastMessage: existing?.lastMessage || sData.lastMessage || "Browsing site",
+        lastMessageAt: existing?.lastTimestamp || sData.lastMessageAt || "",
+        lastTimestamp: existing?.lastTimestamp || (latestTs > 0 ? new Date(latestTs).toISOString() : new Date().toISOString()),
         isOnline,
       };
     }
 
-    const sessionsList = Object.values(sessionMap).sort(
-      (a: any, b: any) =>
-        new Date(b.lastTimestamp || 0).getTime() - new Date(a.lastTimestamp || 0).getTime()
-    );
+    // Prioritize real conversations (with messages) sorted by their latest message time so page-view heartbeats don't bury active chats
+    const sessionsList = Object.values(sessionMap).sort((a: any, b: any) => {
+      const aHasMsgs = (a.messages?.length || 0) > 0 ? 1 : 0;
+      const bHasMsgs = (b.messages?.length || 0) > 0 ? 1 : 0;
+      if (aHasMsgs !== bHasMsgs) return bHasMsgs - aHasMsgs;
+      const aTime = new Date(a.lastMessageAt || a.lastTimestamp || 0).getTime();
+      const bTime = new Date(b.lastMessageAt || b.lastTimestamp || 0).getTime();
+      return bTime - aTime;
+    });
 
     setChatSessions(sessionsList);
     setLiveVisitorCount(sessionsList.filter((s: any) => s.isOnline).length);
@@ -347,9 +372,11 @@ export const AdminDashboard: React.FC = () => {
     });
   };
 
-  // Sync formData with cms changes
+  // Sync formData with external CMS updates only when not actively editing unsaved changes
   useEffect(() => {
-    setFormData(cms);
+    if (!isDirtyRef.current) {
+      setFormData(cms);
+    }
   }, [cms]);
 
   const safeParseJson = async (res: Response): Promise<any | null> => {
@@ -642,8 +669,8 @@ export const AdminDashboard: React.FC = () => {
     }
   }, [isAuthenticated, adminRole, activeTab, authToken]);
 
-  // Enforce allowed tabs when signed in as SEO Limited role
-  const SEO_ALLOWED_TABS: AdminTab[] = ["dashboard", "seo", "services", "pages", "portfolio", "media", "header_branding"];
+  // Enforce allowed tabs when signed in as SEO Limited role (Leads & Live Chat excluded)
+  const SEO_ALLOWED_TABS: AdminTab[] = ["dashboard", "posts", "pages", "redirects", "services", "portfolio", "media", "header_branding", "seo"];
   useEffect(() => {
     if (isAuthenticated && adminRole === "seo" && !SEO_ALLOWED_TABS.includes(activeTab)) {
       setActiveTab("seo");
@@ -939,6 +966,7 @@ export const AdminDashboard: React.FC = () => {
     try {
       const success = await saveData(payload, authToken);
       if (success) {
+        isDirtyRef.current = false;
         setSaveStatus("success");
         setSaveMessage("All changes saved successfully! Live website updated.");
         setTimeout(() => setSaveStatus("idle"), 3000);
@@ -954,6 +982,7 @@ export const AdminDashboard: React.FC = () => {
 
   // Generic Field Updater
   const updateField = (key: keyof CMSData, value: any) => {
+    isDirtyRef.current = true;
     setFormData((prev) => ({
       ...prev,
       [key]: value,
@@ -1009,8 +1038,10 @@ export const AdminDashboard: React.FC = () => {
           ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
         },
         body: JSON.stringify({
+          id: msgId,
           sessionId: targetSessionId,
           text,
+          timestamp: now,
         }),
       });
     } catch (err) {
@@ -1021,15 +1052,44 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const handleDeleteChatSession = async (sessionId: string) => {
+    if (!sessionId) return;
+    chatMessagesCacheRef.current = chatMessagesCacheRef.current.filter((m) => m.sessionId !== sessionId);
+    delete visitorSessionsCacheRef.current[sessionId];
+    if (activeChatSessionId === sessionId) {
+      setActiveChatSessionId("");
+    }
+    rebuildChatSessions();
+
+    try {
+      const { db } = await import("../lib/firebase");
+      const { collection, deleteDoc, doc, getDocs, query, where } = await import("firebase/firestore");
+      await deleteDoc(doc(db, "visitor_sessions", sessionId));
+      const snap = await getDocs(query(collection(db, "chat_messages"), where("sessionId", "==", sessionId)));
+      await Promise.allSettled(snap.docs.map((d) => deleteDoc(doc(db, "chat_messages", d.id))));
+    } catch {}
+
+    try {
+      await fetch(`/api/chat/sessions/${encodeURIComponent(sessionId)}`, {
+        method: "DELETE",
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined,
+      });
+    } catch {}
+  };
+
   const handleConvertChatToLead = async (session: ChatSessionItem) => {
     const leadId = `lead_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const now = new Date().toISOString();
+    const transcriptSummary = (session.messages || [])
+      .slice(-4)
+      .map((m: any) => `${m.from === "agent" ? "Agent" : "Visitor"}: ${m.text}`)
+      .join(" | ");
     const newLead: LeadItem = {
       id: leadId,
       name: session.visitorName || `Chat Visitor #${session.sessionId.slice(-4)}`,
       email: session.email || `chat_${session.sessionId.slice(-4)}@visitor.com`,
       phone: session.phone || "",
-      message: `Inquiry via Live Chat messenger. Country: ${session.country} (${session.city || ""}), IP: ${session.ip}. Last message: ${session.lastMessage || ""}`,
+      message: `Inquiry via Live Chat messenger. Country: ${session.country} (${session.city || ""}), IP: ${session.ip}. ${transcriptSummary || session.lastMessage || ""}`,
       source: "live_chat",
       timestamp: now,
     };
@@ -1075,6 +1135,17 @@ export const AdminDashboard: React.FC = () => {
 
 
 
+  const updatePageExtraSection = (pageKey: string, html: string) => {
+    isDirtyRef.current = true;
+    setFormData((prev) => ({
+      ...prev,
+      page_extra_sections: {
+        ...(prev.page_extra_sections || {}),
+        [pageKey]: html,
+      },
+    }));
+  };
+
   // ================= CUSTOM PAGES MANAGEMENT =================
   const handleOpenNewCustomPage = () => {
     const newPage: CustomPageItem = {
@@ -1084,7 +1155,7 @@ export const AdminDashboard: React.FC = () => {
       status: "published",
       heroHeadline: "",
       heroSubheadline: "",
-      content: "Welcome to this page. Edit this content with your project details, announcements, or author program guidelines.\n\n### Program Overview\nDetail the key benefits, application deadlines, and submission requirements here.\n\n- Full copyright and author ownership\n- Dedicated publishing consultants\n- Worldwide distribution on Amazon, IngramSpark & Barnes & Noble",
+      content: "<h2>Program Overview</h2><p>Welcome to this page. Use the WordPress Visual Editor to format headings, add callout boxes, lists, buttons, or images.</p><ul><li>Full copyright and 100% author royalty ownership</li><li>Dedicated publishing consultants &amp; master editors</li><li>Global distribution across Amazon, IngramSpark &amp; Barnes &amp; Noble</li></ul>",
       excerpt: "Official page by Beyond Book Publishing.",
       metaTitle: "",
       metaDesc: "",
@@ -1097,6 +1168,7 @@ export const AdminDashboard: React.FC = () => {
     };
     setEditingCustomPage(newPage);
     setIsCreatingCustomPage(true);
+    setPreviewCustomPageMode(false);
     setPagesSubTab("custom");
     setActiveTab("pages");
   };
@@ -1107,8 +1179,8 @@ export const AdminDashboard: React.FC = () => {
       alert("Page Title is required.");
       return;
     }
-    const cleanSlug = editingCustomPage.slug.trim() 
-      ? editingCustomPage.slug.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-") 
+    const cleanSlug = editingCustomPage.slug.trim()
+      ? editingCustomPage.slug.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").replace(/^-+|-+$/g, "")
       : slugifyHeading(editingCustomPage.title);
 
     const finalPage: CustomPageItem = {
@@ -1132,10 +1204,18 @@ export const AdminDashboard: React.FC = () => {
       );
     }
 
+    // Remove any conflicting redirect on this slug if page is published
+    let updatedRedirects = [...(formData.redirects || [])];
+    if (finalPage.status === "published") {
+      updatedRedirects = updatedRedirects.filter(
+        (r) => String(r.from || "").toLowerCase() !== `/${finalPage.slug}`.toLowerCase()
+      );
+    }
+
     // Optionally update Header Nav Menu if checkbox was toggled
     let updatedNavLinks = [...(formData.nav_links || [])];
     if (finalPage.showInHeaderNav) {
-      const existsInNav = updatedNavLinks.some(l => l.href === `/${finalPage.slug}` || l.href === `/page/${finalPage.slug}`);
+      const existsInNav = updatedNavLinks.some((l) => l.href === `/${finalPage.slug}` || l.href === `/page/${finalPage.slug}`);
       if (!existsInNav) {
         updatedNavLinks.push({ label: finalPage.title, href: `/${finalPage.slug}` });
       }
@@ -1145,32 +1225,51 @@ export const AdminDashboard: React.FC = () => {
       ...formData,
       custom_pages: updatedPages,
       nav_links: updatedNavLinks,
+      redirects: updatedRedirects,
     };
 
     setFormData(updatedFormData);
     await handleSaveAll(updatedFormData);
     setEditingCustomPage(null);
     setIsCreatingCustomPage(false);
+    setPreviewCustomPageMode(false);
   };
 
   const handleDeleteCustomPage = async (pageId: string) => {
-    if (!window.confirm("Are you sure you want to delete this custom page? This action cannot be undone.")) {
+    if (!window.confirm("Are you sure you want to delete this custom page? A 301 redirect to Home will be added automatically so visitors don't see a 404 error.")) {
       return;
     }
     const currentPages = [...(formData.custom_pages || [])];
-    const pageToDelete = currentPages.find(p => p.id === pageId);
+    const pageToDelete = currentPages.find((p) => p.id === pageId);
     const updatedPages = currentPages.filter((p) => p.id !== pageId);
-    
+
     // Also remove from header nav if it was there
     let updatedNavLinks = [...(formData.nav_links || [])];
+    let updatedRedirects = [...(formData.redirects || [])];
     if (pageToDelete) {
-      updatedNavLinks = updatedNavLinks.filter(l => l.href !== `/${pageToDelete.slug}` && l.href !== `/page/${pageToDelete.slug}`);
+      updatedNavLinks = updatedNavLinks.filter((l) => l.href !== `/${pageToDelete.slug}` && l.href !== `/page/${pageToDelete.slug}`);
+      const deletedPath = `/${pageToDelete.slug}`.toLowerCase();
+      if (!updatedRedirects.some((r) => String(r.from || "").toLowerCase() === deletedPath)) {
+        updatedRedirects = [
+          {
+            id: `redir-${Date.now()}`,
+            from: deletedPath,
+            to: "/",
+            type: 301,
+            enabled: true,
+            note: `Deleted custom page "${pageToDelete.title}" -> Home`,
+            createdAt: new Date().toISOString().split("T")[0],
+          },
+          ...updatedRedirects,
+        ];
+      }
     }
 
     const updatedFormData: CMSData = {
       ...formData,
       custom_pages: updatedPages,
       nav_links: updatedNavLinks,
+      redirects: updatedRedirects,
     };
 
     setFormData(updatedFormData);
@@ -1178,6 +1277,7 @@ export const AdminDashboard: React.FC = () => {
     if (editingCustomPage?.id === pageId) {
       setEditingCustomPage(null);
       setIsCreatingCustomPage(false);
+      setPreviewCustomPageMode(false);
     }
   };
 
@@ -1186,7 +1286,8 @@ export const AdminDashboard: React.FC = () => {
       ...page,
       id: `page_${Date.now()}`,
       title: `${page.title} (Copy)`,
-      slug: `${page.slug}-copy`,
+      slug: `${page.slug}-copy-${Date.now().toString().slice(-3)}`,
+      status: "draft",
       updatedAt: new Date().toISOString(),
     };
     const currentPages = [...(formData.custom_pages || [])];
@@ -1207,15 +1308,16 @@ export const AdminDashboard: React.FC = () => {
       title: "New Publishing Guide Title",
       category: "Self-Publishing",
       excerpt: "A concise, engaging summary of this publishing guide for search engines and readers.",
-      content: `## Introduction to the Topic\n\nWrite your opening paragraph here in clean, regular text. Make sure to share actionable insights and industry best practices for authors.\n\n### Key Strategies for Authors\nHere are the critical points every writer should know:\n- First essential recommendation\n- Second actionable takeaway\n- Third publishing best practice\n\n> **Pro Author Tip:** Keep 100% of your royalties and copyright when working with [Beyond Book Publishing](/about).\n\n## Conclusion & Next Steps\n\nWrap up your guide with inspiring thoughts for authors. Explore our [Publishing Packages](/pricing) or [Schedule a Free Consultation](/contact).`,
+      content: `<h2>Introduction to the Topic</h2><p>Write your opening paragraph here using the WordPress Visual Editor. Share actionable insights and industry best practices for authors.</p><h3>Key Strategies for Authors</h3><ul><li>First essential publishing recommendation</li><li>Second actionable author takeaway</li><li>Third industry distribution best practice</li></ul><blockquote><strong>Pro Author Tip:</strong> Keep 100% of your royalties and copyright when publishing with <a href="/about">Beyond Book Publishing</a>.</blockquote><h2>Conclusion &amp; Next Steps</h2><p>Explore our <a href="/pricing">Publishing Packages</a> or <a href="/contact">Schedule a Free Consultation</a>.</p>`,
       author: "Beyond Book Editorial Team",
       authorRole: "Senior Publishing Strategist",
       date: new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }),
-      readTime: "8 min read",
+      readTime: "6 min read",
       img: "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&q=80&w=800&h=500",
       tags: ["Publishing", "Writing", "Royalties"],
     };
     setEditingPost(newPost);
+    setOriginalEditingPostSlug("");
     setIsCreatingPost(true);
     setPreviewPostMode(false);
     setActiveTab("posts");
@@ -1223,6 +1325,7 @@ export const AdminDashboard: React.FC = () => {
 
   const handleEditPost = (post: BlogPostItem) => {
     setEditingPost({ ...post });
+    setOriginalEditingPostSlug(post.slug);
     setIsCreatingPost(false);
     setPreviewPostMode(false);
   };
@@ -1233,84 +1336,228 @@ export const AdminDashboard: React.FC = () => {
       alert("Post title is required.");
       return;
     }
-    const cleanSlug = editingPost.slug.trim() || slugifyHeading(editingPost.title);
+    const cleanSlug = (editingPost.slug.trim() || slugifyHeading(editingPost.title))
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-+|-+$/g, "");
 
-    const baseBlogs = (formData.blogs && formData.blogs.length > 0) ? formData.blogs : BLOG_POSTS;
+    const baseBlogs = Array.isArray(formData.blogs) ? formData.blogs : [];
+    const postToSave: BlogPostItem = { ...editingPost, slug: cleanSlug };
     let updatedBlogs = [...baseBlogs];
+
     if (isCreatingPost) {
       const existing = updatedBlogs.find((b) => b.slug === cleanSlug);
       if (existing) {
-        editingPost.slug = `${cleanSlug}-${Date.now().toString().slice(-4)}`;
-      } else {
-        editingPost.slug = cleanSlug;
+        postToSave.slug = `${cleanSlug}-${Date.now().toString().slice(-4)}`;
       }
-      updatedBlogs = [editingPost, ...updatedBlogs];
+      updatedBlogs = [postToSave, ...updatedBlogs];
     } else {
       updatedBlogs = updatedBlogs.map((b) =>
-        b.slug === editingPost.slug || (editingPost.id && b.id === editingPost.id) ? editingPost : b
+        b.slug === originalEditingPostSlug || b.slug === postToSave.slug || (postToSave.id && b.id === postToSave.id)
+          ? postToSave
+          : b
       );
     }
 
-    const updatedFormData = {
+    // Ensure /blog index and the saved /blog/slug are accessible (disable conflicting redirects)
+    let updatedRedirects = (formData.redirects || []).map((r) => {
+      const normFrom = String(r.from || "").trim().toLowerCase().replace(/\/+$/, "") || "/";
+      if (normFrom === "/blog" || normFrom === `/blog/${postToSave.slug}`) {
+        return { ...r, enabled: false };
+      }
+      return r;
+    });
+
+    // If slug changed during edit, add 301 redirect from old slug -> new slug
+    if (!isCreatingPost && originalEditingPostSlug && originalEditingPostSlug !== postToSave.slug) {
+      const oldPath = `/blog/${originalEditingPostSlug}`;
+      updatedRedirects = [
+        {
+          id: `redir-${Date.now()}`,
+          from: oldPath,
+          to: `/blog/${postToSave.slug}`,
+          type: 301,
+          enabled: true,
+          note: `Blog slug updated: ${originalEditingPostSlug} -> ${postToSave.slug}`,
+          createdAt: new Date().toISOString().split("T")[0],
+        },
+        ...updatedRedirects.filter((r) => String(r.from || "").toLowerCase() !== oldPath),
+      ];
+    }
+
+    const updatedFormData: CMSData = {
       ...formData,
       blogs: updatedBlogs,
+      redirects: updatedRedirects,
     };
 
     setFormData(updatedFormData);
     await handleSaveAll(updatedFormData);
     setEditingPost(null);
+    setOriginalEditingPostSlug("");
     setIsCreatingPost(false);
+    setPreviewPostMode(false);
   };
 
   const handleDeletePost = async (slugToDelete: string) => {
-    if (!window.confirm("Are you sure you want to delete this blog post? This action cannot be undone.")) {
+    if (!window.confirm("Delete this blog post permanently? A 301 redirect to Home will be added automatically for clean SEO.")) {
       return;
     }
-    const baseBlogs = (formData.blogs && formData.blogs.length > 0) ? formData.blogs : BLOG_POSTS;
+    const baseBlogs = Array.isArray(formData.blogs) ? formData.blogs : [];
     const updatedBlogs = baseBlogs.filter((b) => b.slug !== slugToDelete);
-    const updatedFormData = {
+    const deletedPath = `/blog/${slugToDelete}`.toLowerCase();
+
+    let updatedRedirects = [...(formData.redirects || [])];
+    if (!updatedRedirects.some((r) => String(r.from || "").toLowerCase() === deletedPath)) {
+      updatedRedirects = [
+        {
+          id: `redir-del-${Date.now()}`,
+          from: deletedPath,
+          to: "/",
+          type: 301,
+          enabled: true,
+          note: `Deleted blog post (${slugToDelete}) -> Home`,
+          createdAt: new Date().toISOString().split("T")[0],
+        },
+        ...updatedRedirects,
+      ];
+    } else {
+      updatedRedirects = updatedRedirects.map((r) =>
+        String(r.from || "").toLowerCase() === deletedPath ? { ...r, enabled: true, to: r.to || "/" } : r
+      );
+    }
+
+    // If 0 blog posts remain, enable /blog -> / redirect so crawlers don't index empty blog hub
+    if (updatedBlogs.length === 0) {
+      const hasBlogHubRedir = updatedRedirects.some((r) => String(r.from || "").toLowerCase() === "/blog");
+      if (hasBlogHubRedir) {
+        updatedRedirects = updatedRedirects.map((r) =>
+          String(r.from || "").toLowerCase() === "/blog" ? { ...r, enabled: true } : r
+        );
+      } else {
+        updatedRedirects.unshift({
+          id: `redir-blog-hub-${Date.now()}`,
+          from: "/blog",
+          to: "/",
+          type: 301,
+          enabled: true,
+          note: "Blog hub -> Home (no active posts)",
+          createdAt: new Date().toISOString().split("T")[0],
+        });
+      }
+    }
+
+    const updatedFormData: CMSData = {
       ...formData,
       blogs: updatedBlogs,
+      redirects: updatedRedirects,
+      custom_sitemap_xml:
+        formData.custom_sitemap_xml && formData.custom_sitemap_xml.includes(slugToDelete)
+          ? ""
+          : formData.custom_sitemap_xml,
     };
     setFormData(updatedFormData);
     await handleSaveAll(updatedFormData);
     if (editingPost?.slug === slugToDelete) {
       setEditingPost(null);
+      setOriginalEditingPostSlug("");
     }
   };
 
-  const insertMarkdown = (syntaxBefore: string, syntaxAfter = "") => {
-    if (!editingPost) return;
-    const textarea = document.getElementById("post-content-textarea") as HTMLTextAreaElement | null;
-    if (!textarea) {
-      setEditingPost({
-        ...editingPost,
-        content: editingPost.content + `\n\n${syntaxBefore}Sample text${syntaxAfter}`,
-      });
+  // ================= REDIRECTIONS (301 / 302) HANDLERS =================
+  const normalizeAdminPath = (raw: string, allowExternal = false): string => {
+    const trimmed = raw.trim();
+    if (!trimmed) return "/";
+    if (allowExternal && /^https?:\/\//i.test(trimmed)) return trimmed;
+    const noDomain = trimmed.replace(/^https?:\/\/[^/]+/i, "");
+    const clean = noDomain.split("?")[0].split("#")[0].trim();
+    if (!clean || clean === "/") return "/";
+    const withSlash = clean.startsWith("/") ? clean : `/${clean}`;
+    return withSlash.replace(/\/+$/, "") || "/";
+  };
+
+  const handleAddRedirect = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const cleanFrom = normalizeAdminPath(redirectFrom, false);
+    const cleanTo = normalizeAdminPath(redirectTo, true);
+
+    if (!redirectFrom.trim() || cleanFrom === "/") {
+      setRedirectFeedback("Please enter a valid source path (e.g. /old-page). Cannot redirect homepage /.");
+      return;
+    }
+    if (cleanFrom.toLowerCase() === cleanTo.toLowerCase()) {
+      setRedirectFeedback("Source path and Target URL cannot be the same.");
       return;
     }
 
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const selText = textarea.value.substring(start, end) || "Text";
-    const replacement = `${syntaxBefore}${selText}${syntaxAfter}`;
+    const existing = [...(formData.redirects || [])];
+    const newRule: RedirectRule = {
+      id: editingRedirectId || `redir_${Date.now()}`,
+      from: cleanFrom,
+      to: cleanTo,
+      type: redirectType,
+      enabled: true,
+      note: redirectNote.trim() || undefined,
+      createdAt: new Date().toISOString().split("T")[0],
+    };
 
-    const newContent =
-      textarea.value.substring(0, start) + replacement + textarea.value.substring(end);
+    const nextList = editingRedirectId
+      ? existing.map((r) => (r.id === editingRedirectId ? newRule : r))
+      : [newRule, ...existing.filter((r) => String(r.from || "").toLowerCase() !== cleanFrom.toLowerCase())];
 
-    setEditingPost({
-      ...editingPost,
-      content: newContent,
-    });
+    const updatedData: CMSData = { ...formData, redirects: nextList };
+    setFormData(updatedData);
+    await handleSaveAll(updatedData);
+    setRedirectFrom("");
+    setRedirectTo("/");
+    setRedirectType(301);
+    setRedirectNote("");
+    setEditingRedirectId(null);
+    setRedirectFeedback(`Saved ${newRule.type} redirect: ${newRule.from} → ${newRule.to}`);
+    setTimeout(() => setRedirectFeedback(""), 4000);
+  };
 
-    setTimeout(() => {
-      textarea.focus();
-      textarea.setSelectionRange(start + syntaxBefore.length, start + replacement.length - syntaxAfter.length);
-    }, 50);
+  const handleToggleRedirect = async (ruleId: string) => {
+    const nextList = (formData.redirects || []).map((r) =>
+      r.id === ruleId ? { ...r, enabled: r.enabled === false } : r
+    );
+    const updatedData: CMSData = { ...formData, redirects: nextList };
+    setFormData(updatedData);
+    await handleSaveAll(updatedData);
+  };
+
+  const handleDeleteRedirect = async (ruleId: string) => {
+    if (!window.confirm("Delete this redirect rule?")) return;
+    const nextList = (formData.redirects || []).filter((r) => r.id !== ruleId);
+    const updatedData: CMSData = { ...formData, redirects: nextList };
+    setFormData(updatedData);
+    await handleSaveAll(updatedData);
+  };
+
+  const handleSyncLegacyRedirects = async () => {
+    const current = [...(formData.redirects || [])];
+    const existingFroms = new Set(current.map((r) => String(r.from || "").toLowerCase()));
+    let added = 0;
+    for (const def of LEGACY_BLOG_REDIRECTS) {
+      if (!existingFroms.has(def.from.toLowerCase())) {
+        current.push(def);
+        added++;
+      }
+    }
+    const updatedData: CMSData = { ...formData, redirects: current };
+    setFormData(updatedData);
+    await handleSaveAll(updatedData);
+    setRedirectFeedback(
+      added > 0
+        ? `Added ${added} missing legacy blog/URL 301 redirects!`
+        : "All legacy blog & /testimonials 301 redirects are already synced."
+    );
+    setTimeout(() => setRedirectFeedback(""), 4000);
   };
 
   const filteredBlogs = useMemo(() => {
-    const base = (formData.blogs && formData.blogs.length > 0) ? formData.blogs : BLOG_POSTS;
+    const base = Array.isArray(formData.blogs) ? formData.blogs : [];
     return base.filter((b) => {
       const matchCat = postCategoryFilter === "All" || b.category === postCategoryFilter;
       const query = postSearch.toLowerCase().trim();
@@ -1324,7 +1571,7 @@ export const AdminDashboard: React.FC = () => {
   }, [formData.blogs, postCategoryFilter, postSearch]);
 
   const allCategories = useMemo(() => {
-    const base = (formData.blogs && formData.blogs.length > 0) ? formData.blogs : BLOG_POSTS;
+    const base = Array.isArray(formData.blogs) ? formData.blogs : [];
     const set = new Set<string>();
     base.forEach((b) => set.add(b.category));
     return ["All", ...Array.from(set)];
@@ -1461,7 +1708,7 @@ export const AdminDashboard: React.FC = () => {
   }, [formData.services]);
 
   const allBlogsList = useMemo(() => {
-    return (formData.blogs && formData.blogs.length > 0) ? formData.blogs : BLOG_POSTS;
+    return Array.isArray(formData.blogs) ? formData.blogs : [];
   }, [formData.blogs]);
 
   // Helper to update specific service field
@@ -1638,13 +1885,14 @@ export const AdminDashboard: React.FC = () => {
           descKey: "seo_blog_desc" as keyof CMSData,
           h1Key: "seo_blog_h1" as keyof CMSData,
         };
+      case "faq":
       case "testimonials":
         return {
           title: formData.seo_testimonials_title,
           desc: formData.seo_testimonials_desc,
           h1: formData.seo_testimonials_h1,
-          slug: "/testimonials",
-          pageLabel: "Author Testimonials",
+          slug: "/faq",
+          pageLabel: "FAQ & Portfolio Page",
           isService: false,
           titleKey: "seo_testimonials_title" as keyof CMSData,
           descKey: "seo_testimonials_desc" as keyof CMSData,
@@ -1737,8 +1985,8 @@ export const AdminDashboard: React.FC = () => {
       { id: "services", label: "Services Hub", slug: "/services", type: "core" as const, rawSlug: "/services" },
       { id: "portfolio", label: "Portfolio Gallery", slug: "/portfolio", type: "core" as const, rawSlug: "/portfolio" },
       { id: "pricing", label: "Pricing Packages", slug: "/pricing", type: "core" as const, rawSlug: "/pricing" },
-      { id: "blog", label: "Blog & Guides Hub", slug: "/blog", type: "core" as const, rawSlug: "/blog" },
-      { id: "testimonials", label: "Author Testimonials", slug: "/testimonials", type: "core" as const, rawSlug: "/testimonials" },
+      ...(allBlogsList.length > 0 ? [{ id: "blog", label: "Blog & Guides Hub", slug: "/blog", type: "core" as const, rawSlug: "/blog" }] : []),
+      { id: "faq", label: "FAQ & Portfolio", slug: "/faq", type: "core" as const, rawSlug: "/faq" },
       { id: "contact", label: "Contact Us & Consultation", slug: "/contact", type: "core" as const, rawSlug: "/contact" },
     ];
     const services = allServicesList.map((s) => ({
@@ -1791,7 +2039,7 @@ export const AdminDashboard: React.FC = () => {
       { titleKey: "seo_portfolio_title", descKey: "seo_portfolio_desc", fallbackTitle: "Author Portfolio Gallery" },
       { titleKey: "seo_pricing_title", descKey: "seo_pricing_desc", fallbackTitle: "Transparent Publishing Investment" },
       { titleKey: "seo_blog_title", descKey: "seo_blog_desc", fallbackTitle: "Author Resource Center & Guides" },
-      { titleKey: "seo_testimonials_title", descKey: "seo_testimonials_desc", fallbackTitle: "Author Testimonials & Reviews" },
+      { titleKey: "seo_testimonials_title", descKey: "seo_testimonials_desc", fallbackTitle: "Publishing FAQ & Book Portfolio" },
       { titleKey: "seo_contact_title", descKey: "seo_contact_desc", fallbackTitle: "Request Free Publishing Consultation" },
     ];
 
@@ -2072,15 +2320,20 @@ export const AdminDashboard: React.FC = () => {
             <ExternalLink className="w-3.5 h-3.5" />
             <span className="hidden md:inline">Visit Site</span>
           </Link>
-          {adminRole === "full" && (
-            <button
-              onClick={handleOpenNewPost}
-              className="flex items-center gap-1 bg-white/10 hover:bg-gold hover:text-navy text-white px-2.5 py-1 rounded text-xs transition-colors cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>New Post</span>
-            </button>
-          )}
+          <button
+            onClick={handleOpenNewPost}
+            className="flex items-center gap-1 bg-white/10 hover:bg-gold hover:text-navy text-white px-2.5 py-1 rounded text-xs transition-colors cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>New Post</span>
+          </button>
+          <button
+            onClick={handleOpenNewCustomPage}
+            className="hidden sm:flex items-center gap-1 bg-white/10 hover:bg-[#2271b1] text-white px-2.5 py-1 rounded text-xs transition-colors cursor-pointer"
+          >
+            <FilePlus className="w-3.5 h-3.5" />
+            <span>New Page</span>
+          </button>
         </div>
 
         <div className="flex items-center gap-3 text-xs">
@@ -2187,9 +2440,10 @@ export const AdminDashboard: React.FC = () => {
           <div className="py-2 w-full flex md:flex-col overflow-x-auto md:overflow-visible">
             {[
               { id: "dashboard", label: adminRole === "seo" ? "SEO Dashboard" : "Dashboard", icon: <LayoutDashboard className="w-4 h-4" /> },
-              { id: "posts", label: "Blog Posts", icon: <FileText className="w-4 h-4" />, badge: allBlogsList.length, fullOnly: true },
-              { id: "services", label: "Services (15 Pages)", icon: <Wrench className="w-4 h-4" />, badge: allServicesList.length },
-              { id: "pages", label: "Pages & Copy", icon: <Layers className="w-4 h-4" /> },
+              { id: "posts", label: "Blog Posts", icon: <FileText className="w-4 h-4" />, badge: allBlogsList.length },
+              { id: "pages", label: "Pages (WordPress)", icon: <Layers className="w-4 h-4" />, badge: 9 + (formData.custom_pages?.length || 0) },
+              { id: "redirects", label: "Redirections (301)", icon: <Shuffle className="w-4 h-4" />, badge: (formData.redirects || []).filter((r) => r.enabled !== false).length },
+              { id: "services", label: "Services (Pages)", icon: <Wrench className="w-4 h-4" />, badge: allServicesList.length },
               { id: "header_branding", label: "Header & Branding", icon: <Sliders className="w-4 h-4" /> },
               { id: "live_chat", label: "Live Messenger", icon: <MessageSquare className="w-4 h-4" />, badge: liveVisitorCount, fullOnly: true },
               { id: "pricing", label: "Pricing Packages", icon: <Tag className="w-4 h-4" />, fullOnly: true },
@@ -2236,9 +2490,20 @@ export const AdminDashboard: React.FC = () => {
             })}
           </div>
 
-          <div className="p-4 border-t border-[#2c3338] hidden md:block text-[11px] text-gray-400">
-            <p className="font-semibold text-gray-300">Beyond Book Publishing</p>
-            <p className="text-[10px]">Client Content CMS v3.2</p>
+          <div className="p-4 border-t border-[#2c3338] hidden md:block text-[11px] text-gray-400 space-y-3">
+            <button
+              type="button"
+              onClick={downloadSeoGuidePdf}
+              className="w-full bg-[#2c3338] hover:bg-[#2271b1] text-gray-100 font-bold py-2 px-3 rounded-lg flex items-center justify-center gap-2 transition-colors cursor-pointer text-[11px]"
+              title="Download 5-page SEO Dashboard User Guide (PDF)"
+            >
+              <Download className="w-3.5 h-3.5 text-gold flex-shrink-0" />
+              <span>SEO Guide (PDF)</span>
+            </button>
+            <div>
+              <p className="font-semibold text-gray-300">Beyond Book Publishing</p>
+              <p className="text-[10px]">Client Content CMS v3.2</p>
+            </div>
           </div>
         </aside>
 
@@ -2271,16 +2536,21 @@ export const AdminDashboard: React.FC = () => {
                       : "Manage all 15 service detail pages, images with alt tags, live chat visitors, SEO options, and customer leads."}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  {adminRole === "full" && (
-                    <button
-                      onClick={handleOpenNewPost}
-                      className="bg-[#2271b1] hover:bg-[#135e96] text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>Create Blog Post</span>
-                    </button>
-                  )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={handleOpenNewPost}
+                    className="bg-[#2271b1] hover:bg-[#135e96] text-white text-xs font-bold px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>New Blog Post</span>
+                  </button>
+                  <button
+                    onClick={handleOpenNewCustomPage}
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <FilePlus className="w-4 h-4" />
+                    <span>New Page</span>
+                  </button>
                   <Link
                     href="/"
                     target="_blank"
@@ -2495,11 +2765,35 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              {/* SEO Dashboard User Guide (PDF) Download Card */}
+              <div className="bg-navy text-white p-6 rounded-xl border border-gold/30 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-gold flex-shrink-0" />
+                    <h3 className="font-serif font-bold text-lg text-white">
+                      SEO Dashboard User Guide (PDF Manual)
+                    </h3>
+                  </div>
+                  <p className="text-xs text-gray-300 max-w-2xl leading-relaxed">
+                    Download the complete 5-page step-by-step PDF manual covering Save &amp; Cache Sync, Global No-Index switch, Meta Titles/Descriptions, SERP Preview, Google Search Console, GA4, XML Sitemap, Robots.txt, Schema JSON-LD, Service Pages, and Image Alt Tags.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={downloadSeoGuidePdf}
+                  className="bg-gold hover:bg-yellow-400 text-navy font-bold text-xs px-5 py-3 rounded-lg flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-md flex-shrink-0 whitespace-nowrap"
+                  id="download-seo-guide-pdf-btn"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download SEO Guide (PDF)</span>
+                </button>
+              </div>
             </div>
           )}
 
-          {/* ================= TAB: BLOG POSTS MANAGER (Full Admin Only) ================= */}
-          {activeTab === "posts" && adminRole === "full" && (
+          {/* ================= TAB: BLOG POSTS MANAGER (Full Admin + SEO Role) ================= */}
+          {activeTab === "posts" && (
             <div className="space-y-6 animate-fade-in">
               {editingPost ? (
                 /* Post Editor Form */
@@ -2613,102 +2907,43 @@ export const AdminDashboard: React.FC = () => {
                         </p>
                       </div>
 
-                      {/* Content Editor with Markdown Toolbar */}
-                      <div className="border border-gray-300 rounded-xl overflow-hidden bg-white shadow-xs">
-                        <div className="bg-gray-100 px-4 py-2.5 border-b border-gray-300 flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-1">
-                            <span className="font-bold text-navy text-xs mr-2">Markdown Tools:</span>
-                            <button
-                              type="button"
-                              onClick={() => insertMarkdown("**", "**")}
-                              className="p-1.5 bg-white hover:bg-gray-200 rounded border border-gray-300 text-gray-700 hover:text-navy cursor-pointer"
-                              title="Bold"
-                            >
-                              <Bold className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => insertMarkdown("*", "*")}
-                              className="p-1.5 bg-white hover:bg-gray-200 rounded border border-gray-300 text-gray-700 hover:text-navy cursor-pointer"
-                              title="Italic"
-                            >
-                              <Italic className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => insertMarkdown("## ")}
-                              className="p-1.5 bg-white hover:bg-gray-200 rounded border border-gray-300 text-gray-700 hover:text-navy font-bold text-xs px-2 cursor-pointer"
-                              title="Heading 2"
-                            >
-                              H2
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => insertMarkdown("### ")}
-                              className="p-1.5 bg-white hover:bg-gray-200 rounded border border-gray-300 text-gray-700 hover:text-navy font-bold text-xs px-2 cursor-pointer"
-                              title="Heading 3"
-                            >
-                              H3
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => insertMarkdown("> ")}
-                              className="p-1.5 bg-white hover:bg-gray-200 rounded border border-gray-300 text-gray-700 hover:text-navy cursor-pointer"
-                              title="Quote"
-                            >
-                              <Quote className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => insertMarkdown("- ")}
-                              className="p-1.5 bg-white hover:bg-gray-200 rounded border border-gray-300 text-gray-700 hover:text-navy cursor-pointer"
-                              title="Bullet List"
-                            >
-                              <List className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => insertMarkdown("[", "](https://beyondbookpublishing.com)")}
-                              className="p-1.5 bg-white hover:bg-gray-200 rounded border border-gray-300 text-gray-700 hover:text-navy cursor-pointer"
-                              title="Link"
-                            >
-                              <Link2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-
-                          <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-gray-200">
+                      {/* WordPress Visual Block & WYSIWYG Editor */}
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-navy text-xs uppercase tracking-wider">
+                            Article Content Editor (WordPress Visual Mode)
+                          </span>
+                          <div className="flex items-center gap-1 bg-gray-100 p-0.5 rounded-lg border border-gray-200">
                             <button
                               type="button"
                               onClick={() => setPreviewPostMode(false)}
                               className={`px-3 py-1 rounded text-xs font-bold transition-colors cursor-pointer ${
-                                !previewPostMode ? "bg-[#2271b1] text-white" : "text-gray-600 hover:bg-gray-100"
+                                !previewPostMode ? "bg-[#2271b1] text-white" : "text-gray-600 hover:bg-gray-200"
                               }`}
                             >
-                              Write
+                              Visual / HTML Editor
                             </button>
                             <button
                               type="button"
                               onClick={() => setPreviewPostMode(true)}
                               className={`px-3 py-1 rounded text-xs font-bold transition-colors cursor-pointer ${
-                                previewPostMode ? "bg-[#2271b1] text-white" : "text-gray-600 hover:bg-gray-100"
+                                previewPostMode ? "bg-[#2271b1] text-white" : "text-gray-600 hover:bg-gray-200"
                               }`}
                             >
-                              Live Preview
+                              Live Article Preview
                             </button>
                           </div>
                         </div>
 
                         {!previewPostMode ? (
-                          <textarea
-                            id="post-content-textarea"
-                            rows={16}
+                          <VisualEditor
                             value={editingPost.content}
-                            onChange={(e) => setEditingPost({ ...editingPost, content: e.target.value })}
-                            placeholder="Write your article in standard markdown or plain text with headings, bullet points, quotes, and links..."
-                            className="w-full p-4 font-mono text-xs text-gray-800 leading-relaxed outline-none resize-y"
+                            onChange={(html) => setEditingPost({ ...editingPost, content: html })}
+                            placeholder="Write your article visually or insert WordPress blocks (Callout Boxes, CTA Banners, Checklists)..."
+                            minHeight={420}
                           />
                         ) : (
-                          <div className="p-6 bg-white prose prose-sm max-w-none min-h-[350px]">
+                          <div className="p-6 bg-white border border-gray-300 rounded-xl max-w-none min-h-[420px]">
                             <ArticleRenderer content={editingPost.content} />
                           </div>
                         )}
@@ -2957,8 +3192,24 @@ export const AdminDashboard: React.FC = () => {
                       <tbody className="divide-y divide-gray-150">
                         {filteredBlogs.length === 0 ? (
                           <tr>
-                            <td colSpan={5} className="py-12 text-center text-gray-400">
-                              No blog posts found matching your search.
+                            <td colSpan={5} className="py-14 text-center space-y-3">
+                              <FileText className="w-8 h-8 text-gray-300 mx-auto" />
+                              <div className="text-gray-600 font-bold text-sm">
+                                {(formData.blogs || []).length === 0
+                                  ? "No Active Blog Posts — All Legacy Posts Deleted & 301 Redirected"
+                                  : "No blog posts matched your search filter."}
+                              </div>
+                              <p className="text-xs text-gray-400 max-w-md mx-auto">
+                                Legacy blog URLs are cleanly redirected (301) to Home. Click below whenever you want to publish a fresh article.
+                              </p>
+                              <button
+                                type="button"
+                                onClick={handleOpenNewPost}
+                                className="inline-flex items-center gap-1.5 bg-[#2271b1] hover:bg-[#135e96] text-white text-xs font-bold px-4 py-2 rounded-lg cursor-pointer"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Add New Blog Post</span>
+                              </button>
                             </td>
                           </tr>
                         ) : (
@@ -3109,22 +3360,31 @@ export const AdminDashboard: React.FC = () => {
                     <div className="flex gap-1 pt-1">
                       <button
                         type="button"
-                        onClick={() => setChatFilterTab("all")}
-                        className={`flex-1 text-[11px] font-bold py-1 rounded-md transition-colors cursor-pointer ${
-                          chatFilterTab === "all" ? "bg-navy text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                        onClick={() => setChatFilterTab("chats")}
+                        className={`flex-1 text-[10px] font-bold py-1 rounded-md transition-colors cursor-pointer ${
+                          chatFilterTab === "chats" ? "bg-navy text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                         }`}
                       >
-                        All ({chatSessions.length})
+                        Chats ({chatSessions.filter((s) => (s.messages?.length || 0) > 0).length})
                       </button>
                       <button
                         type="button"
                         onClick={() => setChatFilterTab("online")}
-                        className={`flex-1 text-[11px] font-bold py-1 rounded-md transition-colors cursor-pointer flex items-center justify-center gap-1 ${
+                        className={`flex-1 text-[10px] font-bold py-1 rounded-md transition-colors cursor-pointer flex items-center justify-center gap-1 ${
                           chatFilterTab === "online" ? "bg-emerald-600 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                         }`}
                       >
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                        <span>Online ({chatSessions.filter((s) => s.isOnline).length})</span>
+                        <span>Live ({chatSessions.filter((s) => s.isOnline).length})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setChatFilterTab("all")}
+                        className={`flex-1 text-[10px] font-bold py-1 rounded-md transition-colors cursor-pointer ${
+                          chatFilterTab === "all" ? "bg-navy text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                        }`}
+                      >
+                        All ({chatSessions.length})
                       </button>
                     </div>
                   </div>
@@ -3138,6 +3398,7 @@ export const AdminDashboard: React.FC = () => {
                     ) : (
                       chatSessions
                         .filter((session) => {
+                          if (chatFilterTab === "chats" && (!session.messages || session.messages.length === 0)) return false;
                           if (chatFilterTab === "online" && !session.isOnline) return false;
                           if (!chatSearchQuery.trim()) return true;
                           const q = chatSearchQuery.toLowerCase();
@@ -3234,6 +3495,14 @@ export const AdminDashboard: React.FC = () => {
                           >
                             <UserCheck className="w-3.5 h-3.5 text-gold" />
                             <span className="hidden sm:inline">Save as Lead</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteChatSession(currentChatSession.sessionId)}
+                            className="text-[11px] font-bold bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 px-2 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center"
+                            title="Delete Chat Session"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
@@ -4509,7 +4778,7 @@ export const AdminDashboard: React.FC = () => {
                         <label className="relative inline-flex items-center cursor-pointer">
                           <input
                             type="checkbox"
-                            checked={Boolean(formData.header_show_phone)}
+                            checked={formData.header_show_phone !== false}
                             onChange={(e) => updateField("header_show_phone", e.target.checked)}
                             className="sr-only peer"
                           />
@@ -4518,6 +4787,14 @@ export const AdminDashboard: React.FC = () => {
                       </div>
 
                       <div>
+                        <label className="block font-bold text-gray-700 mb-1 text-xs">Top Header Contact Email</label>
+                        <input
+                          type="email"
+                          value={formData.contact_email || "info@beyondbookpublishing.com"}
+                          onChange={(e) => updateField("contact_email", e.target.value)}
+                          placeholder="e.g. info@beyondbookpublishing.com"
+                          className="w-full bg-white border border-gray-300 rounded p-2 outline-none font-bold text-navy text-xs mb-3"
+                        />
                         <label className="block font-bold text-gray-700 mb-1 text-xs">Header Phone Number</label>
                         <input
                           type="text"
@@ -4527,7 +4804,7 @@ export const AdminDashboard: React.FC = () => {
                           className="w-full bg-white border border-gray-300 rounded p-2 outline-none font-bold text-navy text-xs"
                         />
                         <p className="text-[11px] text-gray-400 mt-1">
-                          Tip: To hide the phone number completely from the top bar, turn off the switch above or leave this field empty.
+                          Both email and phone display prominently in the top bar across the entire site.
                         </p>
                       </div>
                     </div>
@@ -4708,14 +4985,84 @@ export const AdminDashboard: React.FC = () => {
             </div>
           )}
 
-          {/* ================= TAB: PAGES & CONTENT EDITOR ================= */}
-          {activeTab === "pages" && (
+          {/* ================= TAB: WORDPRESS PAGES, VISUAL BUILDER & CORE PAGE CONTENT ================= */}
+          {activeTab === "pages" && (() => {
+            const coreDirectory = [
+              { id: "home", title: "Homepage", path: "/", typeLabel: "Core Page", seoId: "home", extraKey: "home" },
+              { id: "about", title: "About Us", path: "/about", typeLabel: "Core Page", seoId: "about", extraKey: "about" },
+              { id: "services", title: "Services Catalog Hub", path: "/services", typeLabel: "Core Page", seoId: "services", extraKey: "services" },
+              { id: "portfolio", title: "Portfolio Gallery", path: "/portfolio", typeLabel: "Core Page", seoId: "portfolio", extraKey: "portfolio" },
+              { id: "pricing", title: "Pricing & Investment", path: "/pricing", typeLabel: "Core Page", seoId: "pricing", extraKey: "pricing" },
+              { id: "faq", title: "FAQ & Book Portfolio", path: "/faq", typeLabel: "Core Page", seoId: "faq", extraKey: "faq" },
+              { id: "contact", title: "Contact & Consultation", path: "/contact", typeLabel: "Core Page", seoId: "contact", extraKey: "contact" },
+              { id: "policies", title: "Legal Policies (Privacy & Terms)", path: "/privacy-policy", typeLabel: "Legal Core", seoId: "home", extraKey: "policies" },
+              { id: "blog", title: "Blog & Author Guides Hub", path: "/blog", typeLabel: (formData.blogs || []).length > 0 ? "Core Hub" : "301 -> Home", seoId: "blog", extraKey: "blog" },
+            ];
+
+            const renderVisualAddonBox = (pageKey: string, pageName: string, livePath: string) => {
+              const currentHtml = formData.page_extra_sections?.[pageKey] || "";
+              const hasContent = currentHtml.replace(/<[^>]+>/g, "").trim().length > 0 || /<img/i.test(currentHtml);
+              return (
+                <div className="bg-white rounded-xl border-2 border-[#2271b1]/25 p-6 shadow-xs space-y-4 mt-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 pb-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="bg-[#2271b1] text-white text-[10px] font-bold px-2 py-0.5 rounded uppercase">
+                          WordPress Visual Block
+                        </span>
+                        <h4 className="font-serif font-bold text-navy text-base">
+                          Additional Content Section — {pageName} ({livePath})
+                        </h4>
+                      </div>
+                      <p className="text-xs text-gray-500 mt-1">
+                        Add custom headings, paragraphs, SEO text, callout boxes, images, or CTA banners to the existing <strong>{pageName}</strong> page without touching existing design. Leave empty to show nothing extra.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {hasContent && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(`Clear additional WordPress content on ${pageName}?`)) {
+                              updatePageExtraSection(pageKey, "");
+                            }
+                          }}
+                          className="bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold px-3 py-1.5 rounded-lg border border-red-200 cursor-pointer"
+                        >
+                          Clear Content
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleSaveAll()}
+                        className="bg-[#2271b1] hover:bg-[#135e96] text-white text-xs font-bold px-4 py-1.5 rounded-lg flex items-center gap-1.5 cursor-pointer shadow-xs"
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        <span>Publish Section Live</span>
+                      </button>
+                    </div>
+                  </div>
+                  <VisualEditor
+                    value={currentHtml}
+                    onChange={(html) => updatePageExtraSection(pageKey, html)}
+                    placeholder={`Add extra visual sections, FAQs, announcements, or SEO blocks to ${pageName}...`}
+                    minHeight={280}
+                  />
+                </div>
+              );
+            };
+
+            const customPages = formData.custom_pages || [];
+            const customPublishedCount = customPages.filter((p) => p.status === "published").length;
+            const customDraftCount = customPages.filter((p) => p.status === "draft").length;
+
+            return (
             <div className="space-y-6 animate-fade-in">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200">
                 <div>
-                  <h1 className="text-2xl font-serif font-black text-navy">Pages &amp; Custom CMS Content</h1>
+                  <h1 className="text-2xl font-serif font-black text-navy">Pages — WordPress Visual CMS</h1>
                   <p className="text-gray-500 text-xs mt-1">
-                    Create new custom pages, publish author programs, or customize core copy across your website.
+                    Add new pages, delete pages (auto-301), or open any existing page in the WordPress Visual Editor to add or update content.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -4731,7 +5078,7 @@ export const AdminDashboard: React.FC = () => {
                     className="bg-navy hover:bg-navy-light text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Save className="w-4 h-4" />
-                    <span>Save Page Copy</span>
+                    <span>Save All Changes</span>
                   </button>
                 </div>
               </div>
@@ -4739,17 +5086,18 @@ export const AdminDashboard: React.FC = () => {
               {/* Sub-tabs for pages */}
               <div className="flex gap-2 border-b border-gray-200 pb-2 overflow-x-auto">
                 {[
-                  { id: "custom", label: `Custom Pages (${(formData.custom_pages || []).length})` },
+                  { id: "all", label: `All Pages (${coreDirectory.length + customPages.length})` },
+                  { id: "custom", label: `Custom Builder (${customPages.length})` },
                   { id: "home", label: "Homepage" },
                   { id: "about", label: "About Us" },
                   { id: "services", label: "Services Catalog" },
                   { id: "portfolio", label: "Portfolio Page" },
                   { id: "pricing", label: "Pricing Page" },
-                  { id: "testimonials", label: "Testimonials" },
-                  { id: "blog", label: "Blog Center" },
+                  { id: "faq", label: "FAQ & Portfolio" },
                   { id: "contact", label: "Contact Page" },
                   { id: "policies", label: "Legal Policies" },
-                  { id: "footer", label: "Footer & Socials" },
+                  { id: "blog", label: "Blog Hub" },
+                  { id: "footer", label: "Footer Copy" },
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -4768,17 +5116,280 @@ export const AdminDashboard: React.FC = () => {
                 ))}
               </div>
 
+              {/* ================= SUB-TAB: WORDPRESS ALL PAGES DIRECTORY ================= */}
+              {pagesSubTab === "all" && (
+                <div className="space-y-4">
+                  {/* WordPress Status Bar + Search */}
+                  <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      {[
+                        { id: "all", label: `All (${coreDirectory.length + customPages.length})` },
+                        { id: "core", label: `Core Pages (${coreDirectory.length})` },
+                        { id: "published", label: `Published Custom (${customPublishedCount})` },
+                        { id: "draft", label: `Drafts (${customDraftCount})` },
+                      ].map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setPagesStatusFilter(f.id as any)}
+                          className={`px-3 py-1.5 rounded-lg font-bold transition-colors cursor-pointer ${
+                            pagesStatusFilter === f.id
+                              ? "bg-navy text-white"
+                              : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="relative md:w-72">
+                      <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={pagesSearch}
+                        onChange={(e) => setPagesSearch(e.target.value)}
+                        placeholder="Search pages by title or /slug..."
+                        className="w-full bg-gray-50 border border-gray-300 rounded-lg pl-8 pr-3 py-1.5 text-xs text-navy outline-none focus:border-[#2271b1]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Unified WordPress Pages Table */}
+                  <div className="bg-white rounded-xl border border-gray-200 shadow-xs overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-gray-50 text-gray-600 font-bold border-b border-gray-200 uppercase text-[11px]">
+                          <tr>
+                            <th className="p-3.5">Page Title &amp; Quick Actions</th>
+                            <th className="p-3.5">URL Permalink</th>
+                            <th className="p-3.5">Type &amp; Visual Blocks</th>
+                            <th className="p-3.5">Status</th>
+                            <th className="p-3.5 text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {/* Custom Pages first (WordPress style newest/custom pages) */}
+                          {(pagesStatusFilter === "all" || pagesStatusFilter === "published" || pagesStatusFilter === "draft") &&
+                            customPages
+                              .filter((p) => {
+                                if (pagesStatusFilter === "published" && p.status !== "published") return false;
+                                if (pagesStatusFilter === "draft" && p.status !== "draft") return false;
+                                if (
+                                  pagesSearch &&
+                                  !p.title.toLowerCase().includes(pagesSearch.toLowerCase()) &&
+                                  !p.slug.toLowerCase().includes(pagesSearch.toLowerCase())
+                                ) {
+                                  return false;
+                                }
+                                return true;
+                              })
+                              .map((page) => (
+                                <tr key={page.id} className="group hover:bg-blue-50/40 transition-colors">
+                                  <td className="p-3.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingCustomPage({ ...page });
+                                        setIsCreatingCustomPage(false);
+                                        setPreviewCustomPageMode(false);
+                                        setPagesSubTab("custom");
+                                      }}
+                                      className="font-bold text-navy hover:text-[#2271b1] text-sm text-left cursor-pointer"
+                                    >
+                                      {page.title}
+                                    </button>
+                                    <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] text-gray-500">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setEditingCustomPage({ ...page });
+                                          setIsCreatingCustomPage(false);
+                                          setPreviewCustomPageMode(false);
+                                          setPagesSubTab("custom");
+                                        }}
+                                        className="text-[#2271b1] hover:underline font-semibold cursor-pointer"
+                                      >
+                                        Edit in Visual Editor
+                                      </button>
+                                      <span>|</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDuplicateCustomPage(page)}
+                                        className="hover:text-navy cursor-pointer"
+                                      >
+                                        Duplicate
+                                      </button>
+                                      <span>|</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteCustomPage(page.id)}
+                                        className="text-red-600 hover:underline cursor-pointer"
+                                      >
+                                        Trash (301)
+                                      </button>
+                                    </div>
+                                  </td>
+                                  <td className="p-3.5 font-mono text-[#2271b1]">
+                                    <a href={`/${page.slug}`} target="_blank" rel="noreferrer" className="hover:underline flex items-center gap-1">
+                                      <span>/{page.slug}</span>
+                                      <ExternalLink className="w-3 h-3 text-gray-400" />
+                                    </a>
+                                  </td>
+                                  <td className="p-3.5">
+                                    <span className="bg-blue-100 text-[#2271b1] font-bold px-2 py-0.5 rounded text-[10px]">
+                                      Custom Page
+                                    </span>
+                                  </td>
+                                  <td className="p-3.5">
+                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                      page.status === "published"
+                                        ? "bg-green-100 text-green-800"
+                                        : "bg-yellow-100 text-yellow-800"
+                                    }`}>
+                                      {page.status === "published" ? "Published" : "Draft"}
+                                    </span>
+                                  </td>
+                                  <td className="p-3.5 text-right whitespace-nowrap">
+                                    <div className="flex items-center justify-end gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setEditingCustomPage({ ...page });
+                                          setIsCreatingCustomPage(false);
+                                          setPreviewCustomPageMode(false);
+                                          setPagesSubTab("custom");
+                                        }}
+                                        className="px-2.5 py-1 bg-[#2271b1] text-white font-bold rounded hover:bg-[#135e96] cursor-pointer"
+                                      >
+                                        Edit
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setSeoActivePage(`custom:${page.slug}`);
+                                          setActiveTab("seo");
+                                        }}
+                                        className="px-2 py-1 bg-amber-50 text-amber-800 border border-amber-200 font-bold rounded hover:bg-amber-100 cursor-pointer"
+                                      >
+                                        SEO
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteCustomPage(page.id)}
+                                        className="p-1.5 text-red-500 hover:bg-red-50 rounded cursor-pointer"
+                                        title="Delete Page & Create 301 Redirect"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+
+                          {/* Core Website Pages */}
+                          {(pagesStatusFilter === "all" || pagesStatusFilter === "core") &&
+                            coreDirectory
+                              .filter(
+                                (c) =>
+                                  !pagesSearch ||
+                                  c.title.toLowerCase().includes(pagesSearch.toLowerCase()) ||
+                                  c.path.toLowerCase().includes(pagesSearch.toLowerCase())
+                              )
+                              .map((cp) => {
+                                const hasExtraHtml = Boolean(
+                                  formData.page_extra_sections?.[cp.extraKey] &&
+                                    (formData.page_extra_sections[cp.extraKey].replace(/<[^>]+>/g, "").trim().length > 0 ||
+                                      /<img/i.test(formData.page_extra_sections[cp.extraKey]))
+                                );
+                                return (
+                                  <tr key={cp.id} className="group hover:bg-gray-50 transition-colors">
+                                    <td className="p-3.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => setPagesSubTab(cp.id as any)}
+                                        className="font-bold text-navy hover:text-[#2271b1] text-sm text-left cursor-pointer"
+                                      >
+                                        {cp.title}
+                                      </button>
+                                      <div className="flex items-center gap-2 mt-1 text-[11px] text-gray-500">
+                                        <button
+                                          type="button"
+                                          onClick={() => setPagesSubTab(cp.id as any)}
+                                          className="text-[#2271b1] hover:underline font-semibold cursor-pointer"
+                                        >
+                                          Edit Page &amp; Add Visual Blocks
+                                        </button>
+                                        <span>|</span>
+                                        <a href={cp.path} target="_blank" rel="noreferrer" className="hover:text-navy">
+                                          View Live
+                                        </a>
+                                      </div>
+                                    </td>
+                                    <td className="p-3.5 font-mono text-gray-600">
+                                      <a href={cp.path} target="_blank" rel="noreferrer" className="hover:text-[#2271b1] hover:underline flex items-center gap-1">
+                                        <span>{cp.path}</span>
+                                        <ExternalLink className="w-3 h-3 text-gray-400" />
+                                      </a>
+                                    </td>
+                                    <td className="p-3.5">
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        <span className="bg-gray-100 text-gray-700 font-bold px-2 py-0.5 rounded text-[10px]">
+                                          {cp.typeLabel}
+                                        </span>
+                                        {hasExtraHtml && (
+                                          <span className="bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded text-[10px]">
+                                            + Visual Content
+                                          </span>
+                                        )}
+                                      </div>
+                                    </td>
+                                    <td className="p-3.5">
+                                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                                        Live Core
+                                      </span>
+                                    </td>
+                                    <td className="p-3.5 text-right whitespace-nowrap">
+                                      <div className="flex items-center justify-end gap-1.5">
+                                        <button
+                                          type="button"
+                                          onClick={() => setPagesSubTab(cp.id as any)}
+                                          className="px-2.5 py-1 bg-[#2271b1] text-white font-bold rounded hover:bg-[#135e96] cursor-pointer"
+                                        >
+                                          Edit Content
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setSeoActivePage(cp.seoId);
+                                            setActiveTab("seo");
+                                          }}
+                                          className="px-2 py-1 bg-amber-50 text-amber-800 border border-amber-200 font-bold rounded hover:bg-amber-100 cursor-pointer"
+                                        >
+                                          SEO
+                                        </button>
+                                      </div>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* ================= SUB-TAB: CUSTOM PAGES & NEW PAGE BUILDER ================= */}
               {pagesSubTab === "custom" && (
                 <div className="space-y-6">
                   {editingCustomPage ? (
-                    /* Page Editor View */
+                    /* WordPress 2-Column Custom Page Editor View */
                     <div className="bg-white rounded-xl border border-gray-200 p-6 md:p-8 shadow-sm space-y-6">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200">
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="text-xs bg-gold/20 text-navy font-bold px-2.5 py-0.5 rounded-full">
-                              {isCreatingCustomPage ? "New Page Builder" : "Editing Custom Page"}
+                              {isCreatingCustomPage ? "WordPress New Page Builder" : "Editing Custom Page"}
                             </span>
                             <span className="text-gray-400 text-xs">·</span>
                             <span className="text-xs font-mono text-gray-500">
@@ -4790,15 +5401,27 @@ export const AdminDashboard: React.FC = () => {
                           </h2>
                         </div>
                         <div className="flex items-center gap-2">
+                          {!isCreatingCustomPage && editingCustomPage.slug && (
+                            <a
+                              href={`/${editingCustomPage.slug}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-3 py-2 text-xs font-bold bg-gray-100 hover:bg-gray-200 text-navy rounded-lg flex items-center gap-1"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              <span>View Page</span>
+                            </a>
+                          )}
                           <button
                             type="button"
                             onClick={() => {
                               setEditingCustomPage(null);
                               setIsCreatingCustomPage(false);
+                              setPreviewCustomPageMode(false);
                             }}
                             className="px-3.5 py-2 text-xs font-bold text-gray-600 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
                           >
-                            Cancel
+                            ← Back to Pages
                           </button>
                           <button
                             type="button"
@@ -4811,23 +5434,27 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        {/* Left 2 Cols: Main Page Content */}
-                        <div className="md:col-span-2 space-y-5 text-xs">
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        {/* Left 8 Cols: Main Page Content + Visual Editor */}
+                        <div className="lg:col-span-8 space-y-5 text-xs">
                           <div>
                             <label className="block font-bold text-gray-700 mb-1 text-xs">
-                              Page Title <span className="text-red-500">*</span>
+                              Page Title (H1) <span className="text-red-500">*</span>
                             </label>
                             <input
                               type="text"
                               value={editingCustomPage.title}
                               onChange={(e) => {
                                 const newTitle = e.target.value;
-                                setEditingCustomPage((prev) => prev ? {
-                                  ...prev,
-                                  title: newTitle,
-                                  slug: isCreatingCustomPage && !prev.slug ? slugifyHeading(newTitle) : prev.slug,
-                                } : null);
+                                setEditingCustomPage((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        title: newTitle,
+                                        slug: isCreatingCustomPage && !prev.slug ? slugifyHeading(newTitle) : prev.slug,
+                                      }
+                                    : null
+                                );
                               }}
                               placeholder="e.g. Author Fellowship & Publishing Grants"
                               className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 font-serif font-bold text-base text-navy outline-none focus:border-[#2271b1]"
@@ -4837,43 +5464,39 @@ export const AdminDashboard: React.FC = () => {
                           <div className="grid sm:grid-cols-2 gap-4">
                             <div>
                               <label className="block font-bold text-gray-700 mb-1 text-xs">
-                                URL Slug (Path) <span className="text-red-500">*</span>
+                                Permalink / URL Slug <span className="text-red-500">*</span>
                               </label>
                               <div className="flex items-center bg-gray-50 border border-gray-300 rounded-lg overflow-hidden focus-within:border-[#2271b1]">
                                 <span className="px-2.5 text-gray-400 font-mono text-[11px] bg-gray-100 border-r border-gray-300">/</span>
                                 <input
                                   type="text"
                                   value={editingCustomPage.slug}
-                                  onChange={(e) => setEditingCustomPage((prev) => prev ? { ...prev, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") } : null)}
+                                  onChange={(e) =>
+                                    setEditingCustomPage((prev) =>
+                                      prev ? { ...prev, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") } : null
+                                    )
+                                  }
                                   placeholder="author-fellowship"
                                   className="w-full p-2.5 font-mono text-xs bg-transparent outline-none text-navy"
                                 />
                               </div>
-                              <p className="text-[10px] text-gray-400 mt-1">Live URL: https://beyondbookpublishing.com/{editingCustomPage.slug || "slug"}</p>
+                              <p className="text-[10px] text-gray-400 mt-1">
+                                Live URL: https://beyondbookpublishing.com/{editingCustomPage.slug || "slug"}
+                              </p>
                             </div>
 
                             <div>
-                              <label className="block font-bold text-gray-700 mb-1 text-xs">Publish Status</label>
-                              <select
-                                value={editingCustomPage.status}
-                                onChange={(e) => setEditingCustomPage((prev) => prev ? { ...prev, status: e.target.value as any } : null)}
-                                className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-bold text-navy outline-none"
-                              >
-                                <option value="published">🟢 Published (Live on Site)</option>
-                                <option value="draft">🟡 Draft (Hidden)</option>
-                              </select>
+                              <label className="block font-bold text-gray-700 mb-1 text-xs">Hero Section Headline (Optional)</label>
+                              <input
+                                type="text"
+                                value={editingCustomPage.heroHeadline || ""}
+                                onChange={(e) =>
+                                  setEditingCustomPage((prev) => (prev ? { ...prev, heroHeadline: e.target.value } : null))
+                                }
+                                placeholder="Override banner H1 headline"
+                                className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-semibold text-navy outline-none"
+                              />
                             </div>
-                          </div>
-
-                          <div>
-                            <label className="block font-bold text-gray-700 mb-1 text-xs">Hero Section Headline</label>
-                            <input
-                              type="text"
-                              value={editingCustomPage.heroHeadline || ""}
-                              onChange={(e) => setEditingCustomPage((prev) => prev ? { ...prev, heroHeadline: e.target.value } : null)}
-                              placeholder="e.g. Empowering Emerging Authors with Dedicated Publishing Grants"
-                              className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-semibold text-navy outline-none"
-                            />
                           </div>
 
                           <div>
@@ -4881,54 +5504,56 @@ export const AdminDashboard: React.FC = () => {
                             <input
                               type="text"
                               value={editingCustomPage.heroSubheadline || ""}
-                              onChange={(e) => setEditingCustomPage((prev) => prev ? { ...prev, heroSubheadline: e.target.value } : null)}
-                              placeholder="e.g. Learn how our editorial board awards full book formatting, design, and marketing sponsorships."
+                              onChange={(e) =>
+                                setEditingCustomPage((prev) => (prev ? { ...prev, heroSubheadline: e.target.value } : null))
+                              }
+                              placeholder="Short tagline shown under the hero banner heading..."
                               className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 text-gray-600 outline-none"
                             />
                           </div>
 
-                          <div>
-                            <div className="flex items-center justify-between mb-1.5">
-                              <label className="block font-bold text-gray-700 text-xs">
-                                Page Body Content (Rich Text / Markdown) <span className="text-red-500">*</span>
+                          {/* WordPress Visual Editor */}
+                          <div className="space-y-2.5">
+                            <div className="flex items-center justify-between">
+                              <label className="block font-bold text-navy text-xs uppercase tracking-wider">
+                                Page Body Content (WordPress Visual Editor) <span className="text-red-500">*</span>
                               </label>
-                              <div className="flex items-center gap-1">
+                              <div className="flex items-center gap-1 bg-gray-100 p-0.5 rounded-lg border border-gray-200">
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    setEditingCustomPage((prev) => prev ? { ...prev, content: (prev.content || "") + "\n\n## New Heading\n" } : null);
-                                  }}
-                                  className="px-2 py-0.5 bg-gray-100 hover:bg-gray-200 rounded text-[10px] font-bold text-navy"
+                                  onClick={() => setPreviewCustomPageMode(false)}
+                                  className={`px-3 py-1 rounded text-xs font-bold cursor-pointer ${
+                                    !previewCustomPageMode ? "bg-[#2271b1] text-white" : "text-gray-600 hover:bg-gray-200"
+                                  }`}
                                 >
-                                  + H2
+                                  Visual / HTML Editor
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    setEditingCustomPage((prev) => prev ? { ...prev, content: (prev.content || "") + "\n\n### Sub-heading\n" } : null);
-                                  }}
-                                  className="px-2 py-0.5 bg-gray-100 hover:bg-gray-200 rounded text-[10px] font-bold text-navy"
+                                  onClick={() => setPreviewCustomPageMode(true)}
+                                  className={`px-3 py-1 rounded text-xs font-bold cursor-pointer ${
+                                    previewCustomPageMode ? "bg-[#2271b1] text-white" : "text-gray-600 hover:bg-gray-200"
+                                  }`}
                                 >
-                                  + H3
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingCustomPage((prev) => prev ? { ...prev, content: (prev.content || "") + "\n\n- Key feature point 1\n- Key feature point 2\n" } : null);
-                                  }}
-                                  className="px-2 py-0.5 bg-gray-100 hover:bg-gray-200 rounded text-[10px] font-bold text-navy"
-                                >
-                                  + Bullets
+                                  Live Page Preview
                                 </button>
                               </div>
                             </div>
-                            <textarea
-                              rows={14}
-                              value={editingCustomPage.content}
-                              onChange={(e) => setEditingCustomPage((prev) => prev ? { ...prev, content: e.target.value } : null)}
-                              placeholder="Write your custom page content here. Supports headings, paragraphs, bullet lists, and standard formatting."
-                              className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-xs text-gray-800 leading-relaxed font-mono outline-none focus:border-[#2271b1]"
-                            />
+
+                            {!previewCustomPageMode ? (
+                              <VisualEditor
+                                value={editingCustomPage.content}
+                                onChange={(html) =>
+                                  setEditingCustomPage((prev) => (prev ? { ...prev, content: html } : null))
+                                }
+                                placeholder="Design your page visually with headings, lists, links, images, Callout Boxes & CTA Banners..."
+                                minHeight={400}
+                              />
+                            ) : (
+                              <div className="p-6 bg-white border border-gray-300 rounded-xl min-h-[400px]">
+                                <ArticleRenderer content={editingCustomPage.content} />
+                              </div>
+                            )}
                           </div>
 
                           <div>
@@ -4936,30 +5561,71 @@ export const AdminDashboard: React.FC = () => {
                             <textarea
                               rows={2}
                               value={editingCustomPage.excerpt || ""}
-                              onChange={(e) => setEditingCustomPage((prev) => prev ? { ...prev, excerpt: e.target.value } : null)}
-                              placeholder="Short highlighted summary displayed at the top of the article body."
+                              onChange={(e) =>
+                                setEditingCustomPage((prev) => (prev ? { ...prev, excerpt: e.target.value } : null))
+                              }
+                              placeholder="Short highlighted summary displayed at the top of the page."
                               className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 text-xs text-gray-700 outline-none"
                             />
                           </div>
                         </div>
 
-                        {/* Right 1 Col: SEO Meta & Navigation Options */}
-                        <div className="space-y-5">
-                          {/* Navigation Options Card */}
-                          <div className="bg-gray-50 rounded-xl p-4 border border-gray-200 space-y-3">
-                            <h4 className="font-bold text-navy text-xs uppercase tracking-wider">Navigation Menu Links</h4>
-                            <label className="flex items-start gap-2.5 cursor-pointer">
+                        {/* Right 4 Cols: WordPress Publish Box, Nav Attributes & SEO */}
+                        <div className="lg:col-span-4 space-y-5">
+                          {/* WordPress Publish Meta Box */}
+                          <div className="bg-gray-50 rounded-xl p-4 border border-gray-200 space-y-3 text-xs">
+                            <h4 className="font-bold text-navy uppercase tracking-wider border-b border-gray-200 pb-2">
+                              Publish Settings
+                            </h4>
+                            <div>
+                              <label className="block font-bold text-gray-700 mb-1">Visibility Status</label>
+                              <select
+                                value={editingCustomPage.status}
+                                onChange={(e) =>
+                                  setEditingCustomPage((prev) => (prev ? { ...prev, status: e.target.value as any } : null))
+                                }
+                                className="w-full bg-white border border-gray-300 rounded p-2 font-bold text-navy outline-none"
+                              >
+                                <option value="published">Published (Live &amp; Sitemap)</option>
+                                <option value="draft">Draft (Hidden 404)</option>
+                              </select>
+                            </div>
+                            <label className="flex items-start gap-2.5 cursor-pointer pt-1">
                               <input
                                 type="checkbox"
                                 checked={editingCustomPage.showInHeaderNav || false}
-                                onChange={(e) => setEditingCustomPage((prev) => prev ? { ...prev, showInHeaderNav: e.target.checked } : null)}
+                                onChange={(e) =>
+                                  setEditingCustomPage((prev) =>
+                                    prev ? { ...prev, showInHeaderNav: e.target.checked } : null
+                                  )
+                                }
                                 className="mt-0.5 rounded text-[#2271b1]"
                               />
                               <span className="text-xs text-gray-700 leading-snug">
                                 <strong>Add to Header Navigation Menu</strong>
-                                <span className="block text-[11px] text-gray-400">Automatically adds this page as a top link in website navbar.</span>
+                                <span className="block text-[11px] text-gray-400">Adds this page link to top navbar automatically.</span>
                               </span>
                             </label>
+                            <div className="pt-2 space-y-2">
+                              <button
+                                type="button"
+                                onClick={handleSaveCustomPage}
+                                className="w-full bg-[#2271b1] hover:bg-[#135e96] text-white font-bold text-xs py-2.5 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                              >
+                                <Save className="w-4 h-4" />
+                                <span>{isCreatingCustomPage ? "Publish Page" : "Update Page"}</span>
+                              </button>
+                              {!isCreatingCustomPage && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteCustomPage(editingCustomPage.id)}
+                                  className="w-full bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-xs py-2 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Delete Page (Auto 301 Redirect)</span>
+                                </button>
+                              )}
+                            </div>
                           </div>
 
                           {/* SEO & Meta Suite Card */}
@@ -4974,7 +5640,9 @@ export const AdminDashboard: React.FC = () => {
                               <input
                                 type="text"
                                 value={editingCustomPage.metaTitle || ""}
-                                onChange={(e) => setEditingCustomPage((prev) => prev ? { ...prev, metaTitle: e.target.value } : null)}
+                                onChange={(e) =>
+                                  setEditingCustomPage((prev) => (prev ? { ...prev, metaTitle: e.target.value } : null))
+                                }
                                 placeholder={`${editingCustomPage.title || "Page Title"} | Beyond Book Publishing`}
                                 className="w-full bg-white border border-gray-300 rounded p-2 text-xs text-navy outline-none"
                               />
@@ -4985,7 +5653,9 @@ export const AdminDashboard: React.FC = () => {
                               <textarea
                                 rows={3}
                                 value={editingCustomPage.metaDesc || ""}
-                                onChange={(e) => setEditingCustomPage((prev) => prev ? { ...prev, metaDesc: e.target.value } : null)}
+                                onChange={(e) =>
+                                  setEditingCustomPage((prev) => (prev ? { ...prev, metaDesc: e.target.value } : null))
+                                }
                                 placeholder="150-160 characters search engine summary snippet..."
                                 className="w-full bg-white border border-gray-300 rounded p-2 text-xs text-gray-700 outline-none"
                               />
@@ -4996,7 +5666,11 @@ export const AdminDashboard: React.FC = () => {
                               <input
                                 type="text"
                                 value={editingCustomPage.focusKeywords || ""}
-                                onChange={(e) => setEditingCustomPage((prev) => prev ? { ...prev, focusKeywords: e.target.value } : null)}
+                                onChange={(e) =>
+                                  setEditingCustomPage((prev) =>
+                                    prev ? { ...prev, focusKeywords: e.target.value } : null
+                                  )
+                                }
                                 placeholder="publishing grants, book awards, authors"
                                 className="w-full bg-white border border-gray-300 rounded p-2 text-xs text-navy outline-none"
                               />
@@ -5007,45 +5681,25 @@ export const AdminDashboard: React.FC = () => {
                               <textarea
                                 rows={4}
                                 value={editingCustomPage.schemaMarkup || ""}
-                                onChange={(e) => setEditingCustomPage((prev) => prev ? { ...prev, schemaMarkup: e.target.value } : null)}
+                                onChange={(e) =>
+                                  setEditingCustomPage((prev) => (prev ? { ...prev, schemaMarkup: e.target.value } : null))
+                                }
                                 placeholder='{"@context":"https://schema.org","@type":"WebPage",...}'
                                 className="w-full bg-white border border-gray-300 rounded p-2 text-[10px] font-mono text-gray-700 outline-none"
                               />
                             </div>
                           </div>
-
-                          {/* Quick Actions */}
-                          <div className="space-y-2">
-                            <button
-                              type="button"
-                              onClick={handleSaveCustomPage}
-                              className="w-full bg-[#2271b1] hover:bg-[#135e96] text-white font-bold text-xs py-3 rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs"
-                            >
-                              <Save className="w-4 h-4" />
-                              <span>Save Page Changes</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingCustomPage(null);
-                                setIsCreatingCustomPage(false);
-                              }}
-                              className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs py-2 rounded-lg transition-colors cursor-pointer"
-                            >
-                              Back to Page List
-                            </button>
-                          </div>
                         </div>
                       </div>
                     </div>
                   ) : (
-                    /* Page Table List View */
+                    /* Custom Pages List View */
                     <div className="space-y-6">
                       <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
                           <h3 className="font-serif font-bold text-navy text-base">Custom Pages Created</h3>
                           <p className="text-gray-500 text-xs mt-0.5">
-                            {(formData.custom_pages || []).length} custom page(s) published on your website. Add new pages any time.
+                            {customPages.length} custom page(s) in your CMS. Create new landing pages or edit existing ones with WordPress Visual Editor.
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
@@ -5070,16 +5724,15 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Custom Pages List */}
                       <div className="bg-white rounded-xl border border-gray-200 shadow-xs overflow-hidden">
-                        {(formData.custom_pages || []).length === 0 ? (
+                        {customPages.length === 0 ? (
                           <div className="p-12 text-center space-y-3">
                             <div className="w-12 h-12 bg-blue-50 text-[#2271b1] rounded-full flex items-center justify-center mx-auto">
                               <FilePlus className="w-6 h-6" />
                             </div>
                             <h4 className="font-bold text-navy text-sm">No Custom Pages Added Yet</h4>
                             <p className="text-gray-400 text-xs max-w-md mx-auto">
-                              Need a new landing page, author fellowship program, or special announcement? Click "Add New Page" to publish a custom page on your domain with its own URL and SEO settings.
+                              Need a new landing page, service promo, or author program page? Click "Add New Page" to build and publish one with the WordPress Visual Editor.
                             </p>
                             <button
                               type="button"
@@ -5103,19 +5756,28 @@ export const AdminDashboard: React.FC = () => {
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-gray-100">
-                                {(formData.custom_pages || [])
-                                  .filter((p) =>
-                                    !customPageSearch ||
-                                    p.title.toLowerCase().includes(customPageSearch.toLowerCase()) ||
-                                    p.slug.toLowerCase().includes(customPageSearch.toLowerCase())
+                                {customPages
+                                  .filter(
+                                    (p) =>
+                                      !customPageSearch ||
+                                      p.title.toLowerCase().includes(customPageSearch.toLowerCase()) ||
+                                      p.slug.toLowerCase().includes(customPageSearch.toLowerCase())
                                   )
                                   .map((page) => (
                                     <tr key={page.id} className="hover:bg-gray-50/80 transition-colors">
                                       <td className="p-3.5 font-bold text-navy">
-                                        <div className="flex items-center gap-2">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setEditingCustomPage({ ...page });
+                                            setIsCreatingCustomPage(false);
+                                            setPreviewCustomPageMode(false);
+                                          }}
+                                          className="flex items-center gap-2 hover:text-[#2271b1] cursor-pointer text-left"
+                                        >
                                           <FileText className="w-4 h-4 text-[#2271b1]" />
                                           <span>{page.title}</span>
-                                        </div>
+                                        </button>
                                       </td>
                                       <td className="p-3.5 font-mono text-gray-600">
                                         <a
@@ -5134,7 +5796,7 @@ export const AdminDashboard: React.FC = () => {
                                             ? "bg-green-100 text-green-800"
                                             : "bg-yellow-100 text-yellow-800"
                                         }`}>
-                                          {page.status === "published" ? "🟢 Published" : "🟡 Draft"}
+                                          {page.status === "published" ? "Published" : "Draft"}
                                         </span>
                                       </td>
                                       <td className="p-3.5 text-gray-400">
@@ -5156,9 +5818,10 @@ export const AdminDashboard: React.FC = () => {
                                             onClick={() => {
                                               setEditingCustomPage({ ...page });
                                               setIsCreatingCustomPage(false);
+                                              setPreviewCustomPageMode(false);
                                             }}
                                             className="p-1.5 text-[#2271b1] hover:bg-blue-50 rounded cursor-pointer"
-                                            title="Edit Page"
+                                            title="Edit in Visual Editor"
                                           >
                                             <Edit3 className="w-4 h-4" />
                                           </button>
@@ -5185,7 +5848,7 @@ export const AdminDashboard: React.FC = () => {
                                             type="button"
                                             onClick={() => handleDeleteCustomPage(page.id)}
                                             className="p-1.5 text-red-500 hover:bg-red-50 rounded cursor-pointer"
-                                            title="Delete Page"
+                                            title="Delete Page (Auto 301)"
                                           >
                                             <Trash2 className="w-4 h-4" />
                                           </button>
@@ -5205,59 +5868,62 @@ export const AdminDashboard: React.FC = () => {
 
               {/* Homepage Editor */}
               {pagesSubTab === "home" && (
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
-                  <h3 className="font-serif font-bold text-navy text-lg border-b border-gray-200 pb-2">
-                    Homepage Hero Section
-                  </h3>
-                  <div className="space-y-4 text-xs">
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Hero Eyebrow Pill</label>
-                      <input
-                        type="text"
-                        value={formData.hero_eyebrow}
-                        onChange={(e) => updateField("hero_eyebrow", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-bold text-navy outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Main H1 Headline</label>
-                      <input
-                        type="text"
-                        value={formData.hero_headline}
-                        onChange={(e) => updateField("hero_headline", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-serif font-bold text-lg text-navy outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Hero Subtext Description</label>
-                      <textarea
-                        rows={4}
-                        value={formData.hero_subtext}
-                        onChange={(e) => updateField("hero_subtext", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none"
-                      />
-                    </div>
-                    <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
+                    <h3 className="font-serif font-bold text-navy text-lg border-b border-gray-200 pb-2">
+                      Homepage Hero Section
+                    </h3>
+                    <div className="space-y-4 text-xs">
                       <div>
-                        <label className="block font-bold text-gray-700 mb-1">Rating Score Text</label>
+                        <label className="block font-bold text-gray-700 mb-1">Hero Eyebrow Label</label>
                         <input
                           type="text"
-                          value={formData.hero_ratingText}
-                          onChange={(e) => updateField("hero_ratingText", e.target.value)}
-                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2 outline-none"
+                          value={formData.hero_eyebrow}
+                          onChange={(e) => updateField("hero_eyebrow", e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-bold text-navy outline-none"
                         />
                       </div>
                       <div>
-                        <label className="block font-bold text-gray-700 mb-1">Rating Review Count</label>
+                        <label className="block font-bold text-gray-700 mb-1">Main H1 Headline</label>
                         <input
                           type="text"
-                          value={formData.hero_ratingCount}
-                          onChange={(e) => updateField("hero_ratingCount", e.target.value)}
-                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2 outline-none"
+                          value={formData.hero_headline}
+                          onChange={(e) => updateField("hero_headline", e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-serif font-bold text-lg text-navy outline-none"
                         />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-gray-700 mb-1">Hero Subtext Description</label>
+                        <textarea
+                          rows={4}
+                          value={formData.hero_subtext}
+                          onChange={(e) => updateField("hero_subtext", e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none"
+                        />
+                      </div>
+                      <div className="grid sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block font-bold text-gray-700 mb-1">Rating Score Text</label>
+                          <input
+                            type="text"
+                            value={formData.hero_ratingText}
+                            onChange={(e) => updateField("hero_ratingText", e.target.value)}
+                            className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2 outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-bold text-gray-700 mb-1">Rating Review Count</label>
+                          <input
+                            type="text"
+                            value={formData.hero_ratingCount}
+                            onChange={(e) => updateField("hero_ratingCount", e.target.value)}
+                            className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2 outline-none"
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
+                  {renderVisualAddonBox("home", "Homepage", "/")}
                 </div>
               )}
 
@@ -5277,391 +5943,398 @@ export const AdminDashboard: React.FC = () => {
                 };
 
                 return (
-                  <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-3">
-                      <div>
-                        <h3 className="font-serif font-bold text-navy text-lg">
-                          About Us Live Page Content (/about)
-                        </h3>
-                        <p className="text-xs text-gray-500 mt-0.5">
-                          Displays and updates every heading and paragraph live on the About Us page.
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Link
-                          href="/about"
-                          target="_blank"
-                          className="bg-gray-100 hover:bg-gray-200 text-navy text-xs font-bold px-3 py-2 rounded-lg flex items-center gap-1.5"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                          <span>View Live /about</span>
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => handleSaveAll()}
-                          className="bg-[#2271b1] hover:bg-[#135e96] text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 cursor-pointer shadow-xs"
-                        >
-                          <Save className="w-3.5 h-3.5" />
-                          <span>Save About Us Live</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="space-y-5 text-xs">
-                      <div className="grid sm:grid-cols-3 gap-4">
+                  <div>
+                    <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-3">
                         <div>
-                          <label className="block font-bold text-gray-700 mb-1">Hero Eyebrow</label>
-                          <input
-                            type="text"
-                            value={aboutContent.hero_eyebrow}
-                            onChange={(e) => updateAboutContent({ hero_eyebrow: e.target.value })}
-                            className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 text-navy font-bold outline-none focus:bg-white"
+                          <h3 className="font-serif font-bold text-navy text-lg">
+                            About Us Live Page Content (/about)
+                          </h3>
+                          <p className="text-xs text-gray-500 mt-0.5">
+                            Displays and updates every heading and paragraph live on the About Us page.
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Link
+                            href="/about"
+                            target="_blank"
+                            className="bg-gray-100 hover:bg-gray-200 text-navy text-xs font-bold px-3 py-2 rounded-lg flex items-center gap-1.5"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>View Live /about</span>
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => handleSaveAll()}
+                            className="bg-[#2271b1] hover:bg-[#135e96] text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 cursor-pointer shadow-xs"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                            <span>Save About Us Live</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-5 text-xs">
+                        <div className="grid sm:grid-cols-3 gap-4">
+                          <div>
+                            <label className="block font-bold text-gray-700 mb-1">Hero Eyebrow</label>
+                            <input
+                              type="text"
+                              value={aboutContent.hero_eyebrow}
+                              onChange={(e) => updateAboutContent({ hero_eyebrow: e.target.value })}
+                              className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 text-navy font-bold outline-none focus:bg-white"
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className="block font-bold text-gray-700 mb-1">Hero Main H1 Heading</label>
+                            <input
+                              type="text"
+                              value={aboutContent.hero_h1}
+                              onChange={(e) => updateAboutContent({ hero_h1: e.target.value })}
+                              className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-serif font-bold text-base text-navy outline-none focus:bg-white"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block font-bold text-gray-700 mb-1">Hero Lead Description</label>
+                          <textarea
+                            rows={3}
+                            value={aboutContent.hero_subtext}
+                            onChange={(e) => updateAboutContent({ hero_subtext: e.target.value })}
+                            className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none focus:bg-white"
                           />
                         </div>
-                        <div className="sm:col-span-2">
-                          <label className="block font-bold text-gray-700 mb-1">Hero Main H1 Heading</label>
+
+                        <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3">
+                          <label className="block font-bold text-navy uppercase tracking-wider">
+                            Section 1 — Overview &amp; Self-Publishing Model (H2)
+                          </label>
                           <input
                             type="text"
-                            value={aboutContent.hero_h1}
-                            onChange={(e) => updateAboutContent({ hero_h1: e.target.value })}
-                            className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-serif font-bold text-base text-navy outline-none focus:bg-white"
+                            value={aboutContent.overview_heading}
+                            onChange={(e) => updateAboutContent({ overview_heading: e.target.value })}
+                            className="w-full bg-white border border-gray-300 rounded-lg p-2.5 font-serif font-bold text-navy outline-none"
+                          />
+                          <textarea
+                            rows={6}
+                            value={aboutContent.overview_paragraphs.join("\n\n")}
+                            onChange={(e) =>
+                              updateAboutContent({
+                                overview_paragraphs: e.target.value.split("\n\n"),
+                              })
+                            }
+                            className="w-full bg-white border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none"
                           />
                         </div>
-                      </div>
 
-                      <div>
-                        <label className="block font-bold text-gray-700 mb-1">Hero Lead Description</label>
-                        <textarea
-                          rows={3}
-                          value={aboutContent.hero_subtext}
-                          onChange={(e) => updateAboutContent({ hero_subtext: e.target.value })}
-                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none focus:bg-white"
-                        />
-                      </div>
+                        <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3">
+                          <label className="block font-bold text-navy uppercase tracking-wider">
+                            Section 2 — How We Assist Authors (H2)
+                          </label>
+                          <input
+                            type="text"
+                            value={aboutContent.assist_heading}
+                            onChange={(e) => updateAboutContent({ assist_heading: e.target.value })}
+                            className="w-full bg-white border border-gray-300 rounded-lg p-2.5 font-serif font-bold text-navy outline-none"
+                          />
+                          <textarea
+                            rows={5}
+                            value={aboutContent.assist_paragraphs.join("\n\n")}
+                            onChange={(e) =>
+                              updateAboutContent({
+                                assist_paragraphs: e.target.value.split("\n\n"),
+                              })
+                            }
+                            className="w-full bg-white border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none"
+                          />
+                        </div>
 
-                      {/* Section 1 */}
-                      <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3">
-                        <label className="block font-bold text-navy uppercase tracking-wider">
-                          Section 1 — Overview &amp; Self-Publishing Model (H2)
-                        </label>
-                        <input
-                          type="text"
-                          value={aboutContent.overview_heading}
-                          onChange={(e) => updateAboutContent({ overview_heading: e.target.value })}
-                          className="w-full bg-white border border-gray-300 rounded-lg p-2.5 font-serif font-bold text-navy outline-none"
-                        />
-                        <textarea
-                          rows={6}
-                          value={aboutContent.overview_paragraphs.join("\n\n")}
-                          onChange={(e) =>
-                            updateAboutContent({
-                              overview_paragraphs: e.target.value.split("\n\n"),
-                            })
-                          }
-                          className="w-full bg-white border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none"
-                        />
-                      </div>
+                        <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3">
+                          <label className="block font-bold text-navy uppercase tracking-wider">
+                            Section 3 — One-Stop Solution Under One Roof (H2)
+                          </label>
+                          <input
+                            type="text"
+                            value={aboutContent.onestop_heading}
+                            onChange={(e) => updateAboutContent({ onestop_heading: e.target.value })}
+                            className="w-full bg-white border border-gray-300 rounded-lg p-2.5 font-serif font-bold text-navy outline-none"
+                          />
+                          <textarea
+                            rows={6}
+                            value={aboutContent.onestop_paragraphs.join("\n\n")}
+                            onChange={(e) =>
+                              updateAboutContent({
+                                onestop_paragraphs: e.target.value.split("\n\n"),
+                              })
+                            }
+                            className="w-full bg-white border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none"
+                          />
+                        </div>
 
-                      {/* Section 2 */}
-                      <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3">
-                        <label className="block font-bold text-navy uppercase tracking-wider">
-                          Section 2 — How We Assist Authors (H2)
-                        </label>
-                        <input
-                          type="text"
-                          value={aboutContent.assist_heading}
-                          onChange={(e) => updateAboutContent({ assist_heading: e.target.value })}
-                          className="w-full bg-white border border-gray-300 rounded-lg p-2.5 font-serif font-bold text-navy outline-none"
-                        />
-                        <textarea
-                          rows={5}
-                          value={aboutContent.assist_paragraphs.join("\n\n")}
-                          onChange={(e) =>
-                            updateAboutContent({
-                              assist_paragraphs: e.target.value.split("\n\n"),
-                            })
-                          }
-                          className="w-full bg-white border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none"
-                        />
-                      </div>
-
-                      {/* Section 3 */}
-                      <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3">
-                        <label className="block font-bold text-navy uppercase tracking-wider">
-                          Section 3 — One-Stop Solution Under One Roof (H2)
-                        </label>
-                        <input
-                          type="text"
-                          value={aboutContent.onestop_heading}
-                          onChange={(e) => updateAboutContent({ onestop_heading: e.target.value })}
-                          className="w-full bg-white border border-gray-300 rounded-lg p-2.5 font-serif font-bold text-navy outline-none"
-                        />
-                        <textarea
-                          rows={6}
-                          value={aboutContent.onestop_paragraphs.join("\n\n")}
-                          onChange={(e) =>
-                            updateAboutContent({
-                              onestop_paragraphs: e.target.value.split("\n\n"),
-                            })
-                          }
-                          className="w-full bg-white border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none"
-                        />
-                      </div>
-
-                      {/* Section 4 */}
-                      <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3">
-                        <label className="block font-bold text-navy uppercase tracking-wider">
-                          Section 4 — Meeting Deadlines and Hidden Charges (H2)
-                        </label>
-                        <input
-                          type="text"
-                          value={aboutContent.transparency_heading}
-                          onChange={(e) => updateAboutContent({ transparency_heading: e.target.value })}
-                          className="w-full bg-white border border-gray-300 rounded-lg p-2.5 font-serif font-bold text-navy outline-none"
-                        />
-                        <textarea
-                          rows={5}
-                          value={aboutContent.transparency_paragraphs.join("\n\n")}
-                          onChange={(e) =>
-                            updateAboutContent({
-                              transparency_paragraphs: e.target.value.split("\n\n"),
-                            })
-                          }
-                          className="w-full bg-white border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none"
-                        />
+                        <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3">
+                          <label className="block font-bold text-navy uppercase tracking-wider">
+                            Section 4 — Meeting Deadlines and Hidden Charges (H2)
+                          </label>
+                          <input
+                            type="text"
+                            value={aboutContent.transparency_heading}
+                            onChange={(e) => updateAboutContent({ transparency_heading: e.target.value })}
+                            className="w-full bg-white border border-gray-300 rounded-lg p-2.5 font-serif font-bold text-navy outline-none"
+                          />
+                          <textarea
+                            rows={5}
+                            value={aboutContent.transparency_paragraphs.join("\n\n")}
+                            onChange={(e) =>
+                              updateAboutContent({
+                                transparency_paragraphs: e.target.value.split("\n\n"),
+                              })
+                            }
+                            className="w-full bg-white border border-gray-300 rounded-lg p-3 text-sm text-gray-700 leading-relaxed outline-none"
+                          />
+                        </div>
                       </div>
                     </div>
+                    {renderVisualAddonBox("about", "About Us", "/about")}
                   </div>
                 );
               })()}
 
               {/* Contact Page Editor */}
               {pagesSubTab === "contact" && (
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
-                  <h3 className="font-serif font-bold text-navy text-lg border-b border-gray-200 pb-2">
-                    Contact Consultation Page
-                  </h3>
-                  <div className="space-y-4 text-xs">
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Contact Page H1 Headline</label>
-                      <input
-                        type="text"
-                        value={formData.seo_contact_h1}
-                        onChange={(e) => updateField("seo_contact_h1", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-bold text-navy outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Sidebar Graphic URL</label>
-                      <input
-                        type="text"
-                        value={formData.contact_sidebar_img}
-                        onChange={(e) => updateField("contact_sidebar_img", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2 font-mono outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Sidebar Image Alt Tag</label>
-                      <input
-                        type="text"
-                        value={formData.contact_sidebar_img_alt || "Writer notes and planner"}
-                        onChange={(e) => updateField("contact_sidebar_img_alt", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2 outline-none"
-                      />
+                <div>
+                  <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
+                    <h3 className="font-serif font-bold text-navy text-lg border-b border-gray-200 pb-2">
+                      Contact Consultation Page (/contact)
+                    </h3>
+                    <div className="space-y-4 text-xs">
+                      <div>
+                        <label className="block font-bold text-gray-700 mb-1">Contact Page H1 Headline</label>
+                        <input
+                          type="text"
+                          value={formData.seo_contact_h1}
+                          onChange={(e) => updateField("seo_contact_h1", e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-bold text-navy outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-gray-700 mb-1">Sidebar Graphic URL</label>
+                        <input
+                          type="text"
+                          value={formData.contact_sidebar_img}
+                          onChange={(e) => updateField("contact_sidebar_img", e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2 font-mono outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-gray-700 mb-1">Sidebar Image Alt Tag</label>
+                        <input
+                          type="text"
+                          value={formData.contact_sidebar_img_alt || "Writer notes and planner"}
+                          onChange={(e) => updateField("contact_sidebar_img_alt", e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2 outline-none"
+                        />
+                      </div>
                     </div>
                   </div>
+                  {renderVisualAddonBox("contact", "Contact Page", "/contact")}
                 </div>
               )}
 
               {/* Services Catalog Page Editor */}
               {pagesSubTab === "services" && (
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
-                  <div className="flex items-center justify-between border-b border-gray-200 pb-2">
-                    <h3 className="font-serif font-bold text-navy text-lg">
-                      Services Catalog Main Page (/services)
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("services")}
-                      className="text-xs text-[#2271b1] font-bold hover:underline flex items-center gap-1 cursor-pointer"
-                    >
-                      <Wrench className="w-3.5 h-3.5" />
-                      <span>Manage All 15 Individual Service Pages →</span>
-                    </button>
+                <div>
+                  <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
+                    <div className="flex items-center justify-between border-b border-gray-200 pb-2">
+                      <h3 className="font-serif font-bold text-navy text-lg">
+                        Services Catalog Main Page (/services)
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("services")}
+                        className="text-xs text-[#2271b1] font-bold hover:underline flex items-center gap-1 cursor-pointer"
+                      >
+                        <Wrench className="w-3.5 h-3.5" />
+                        <span>Manage Individual Service Pages ({allServicesList.length}) →</span>
+                      </button>
+                    </div>
+                    <div className="space-y-4 text-xs">
+                      <div>
+                        <label className="block font-bold text-gray-700 mb-1">Services Page H1 Main Headline</label>
+                        <input
+                          type="text"
+                          value={formData.seo_services_h1}
+                          onChange={(e) => updateField("seo_services_h1", e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-bold text-navy outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-gray-700 mb-1">Services Catalog Intro Description</label>
+                        <textarea
+                          rows={3}
+                          value={formData.seo_services_desc}
+                          onChange={(e) => updateField("seo_services_desc", e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-sm text-gray-700 outline-none leading-relaxed"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-gray-700 mb-1">Page Meta Title</label>
+                        <input
+                          type="text"
+                          value={formData.seo_services_title}
+                          onChange={(e) => updateField("seo_services_title", e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 outline-none font-mono"
+                        />
+                      </div>
+                    </div>
                   </div>
-                  <div className="space-y-4 text-xs">
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Services Page H1 Main Headline</label>
-                      <input
-                        type="text"
-                        value={formData.seo_services_h1}
-                        onChange={(e) => updateField("seo_services_h1", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-bold text-navy outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Services Catalog Intro Description</label>
-                      <textarea
-                        rows={3}
-                        value={formData.seo_services_desc}
-                        onChange={(e) => updateField("seo_services_desc", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-sm text-gray-700 outline-none leading-relaxed"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Page Meta Title</label>
-                      <input
-                        type="text"
-                        value={formData.seo_services_title}
-                        onChange={(e) => updateField("seo_services_title", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 outline-none font-mono"
-                      />
-                    </div>
-                  </div>
+                  {renderVisualAddonBox("services", "Services Catalog", "/services")}
                 </div>
               )}
 
               {/* Portfolio Page Editor */}
               {pagesSubTab === "portfolio" && (
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
-                  <div className="flex items-center justify-between border-b border-gray-200 pb-2">
-                    <h3 className="font-serif font-bold text-navy text-lg">
-                      Portfolio Showcase Page (/portfolio)
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("portfolio")}
-                      className="text-xs text-[#2271b1] font-bold hover:underline flex items-center gap-1 cursor-pointer"
-                    >
-                      <BookOpen className="w-3.5 h-3.5" />
-                      <span>Manage Portfolio Books Catalog ({formData.portfolioBooks?.length || 0}) →</span>
-                    </button>
+                <div>
+                  <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
+                    <div className="flex items-center justify-between border-b border-gray-200 pb-2">
+                      <h3 className="font-serif font-bold text-navy text-lg">
+                        Portfolio Showcase Page (/portfolio)
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("portfolio")}
+                        className="text-xs text-[#2271b1] font-bold hover:underline flex items-center gap-1 cursor-pointer"
+                      >
+                        <BookOpen className="w-3.5 h-3.5" />
+                        <span>Manage Portfolio Books Catalog ({formData.portfolioBooks?.length || 0}) →</span>
+                      </button>
+                    </div>
+                    <div className="space-y-4 text-xs">
+                      <div>
+                        <label className="block font-bold text-gray-700 mb-1">Portfolio Page H1 Headline</label>
+                        <input
+                          type="text"
+                          value={formData.seo_portfolio_h1}
+                          onChange={(e) => updateField("seo_portfolio_h1", e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-bold text-navy outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-gray-700 mb-1">Portfolio Intro Subtitle / Description</label>
+                        <textarea
+                          rows={3}
+                          value={formData.seo_portfolio_desc}
+                          onChange={(e) => updateField("seo_portfolio_desc", e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-sm text-gray-700 outline-none leading-relaxed"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-gray-700 mb-1">Portfolio Meta Title</label>
+                        <input
+                          type="text"
+                          value={formData.seo_portfolio_title}
+                          onChange={(e) => updateField("seo_portfolio_title", e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 outline-none font-mono"
+                        />
+                      </div>
+                    </div>
                   </div>
-                  <div className="space-y-4 text-xs">
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Portfolio Page H1 Headline</label>
-                      <input
-                        type="text"
-                        value={formData.seo_portfolio_h1}
-                        onChange={(e) => updateField("seo_portfolio_h1", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-bold text-navy outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Portfolio Intro Subtitle / Description</label>
-                      <textarea
-                        rows={3}
-                        value={formData.seo_portfolio_desc}
-                        onChange={(e) => updateField("seo_portfolio_desc", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-sm text-gray-700 outline-none leading-relaxed"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Portfolio Meta Title</label>
-                      <input
-                        type="text"
-                        value={formData.seo_portfolio_title}
-                        onChange={(e) => updateField("seo_portfolio_title", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 outline-none font-mono"
-                      />
-                    </div>
-                  </div>
+                  {renderVisualAddonBox("portfolio", "Portfolio Gallery", "/portfolio")}
                 </div>
               )}
 
               {/* Pricing Page Editor */}
               {pagesSubTab === "pricing" && (
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
-                  <div className="flex items-center justify-between border-b border-gray-200 pb-2">
-                    <h3 className="font-serif font-bold text-navy text-lg">
-                      Pricing &amp; Investment Page (/pricing)
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("pricing")}
-                      className="text-xs text-[#2271b1] font-bold hover:underline flex items-center gap-1 cursor-pointer"
-                    >
-                      <Tag className="w-3.5 h-3.5" />
-                      <span>Edit Individual Pricing Packages →</span>
-                    </button>
+                <div>
+                  <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
+                    <div className="flex items-center justify-between border-b border-gray-200 pb-2">
+                      <h3 className="font-serif font-bold text-navy text-lg">
+                        Pricing &amp; Investment Page (/pricing)
+                      </h3>
+                      {adminRole === "full" && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("pricing")}
+                          className="text-xs text-[#2271b1] font-bold hover:underline flex items-center gap-1 cursor-pointer"
+                        >
+                          <Tag className="w-3.5 h-3.5" />
+                          <span>Edit Individual Pricing Packages →</span>
+                        </button>
+                      )}
+                    </div>
+                    <div className="space-y-4 text-xs">
+                      <div>
+                        <label className="block font-bold text-gray-700 mb-1">Pricing Page H1 Headline</label>
+                        <input
+                          type="text"
+                          value={formData.seo_pricing_h1}
+                          onChange={(e) => updateField("seo_pricing_h1", e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-bold text-navy outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-gray-700 mb-1">Pricing Guarantee Subtext &amp; Overview</label>
+                        <textarea
+                          rows={3}
+                          value={formData.seo_pricing_desc}
+                          onChange={(e) => updateField("seo_pricing_desc", e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-sm text-gray-700 outline-none leading-relaxed"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-gray-700 mb-1">Pricing Meta Title</label>
+                        <input
+                          type="text"
+                          value={formData.seo_pricing_title}
+                          onChange={(e) => updateField("seo_pricing_title", e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 outline-none font-mono"
+                        />
+                      </div>
+                    </div>
                   </div>
-                  <div className="space-y-4 text-xs">
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Pricing Page H1 Headline</label>
-                      <input
-                        type="text"
-                        value={formData.seo_pricing_h1}
-                        onChange={(e) => updateField("seo_pricing_h1", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-bold text-navy outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Pricing Guarantee Subtext &amp; Overview</label>
-                      <textarea
-                        rows={3}
-                        value={formData.seo_pricing_desc}
-                        onChange={(e) => updateField("seo_pricing_desc", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-sm text-gray-700 outline-none leading-relaxed"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Pricing Meta Title</label>
-                      <input
-                        type="text"
-                        value={formData.seo_pricing_title}
-                        onChange={(e) => updateField("seo_pricing_title", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 outline-none font-mono"
-                      />
-                    </div>
-                  </div>
+                  {renderVisualAddonBox("pricing", "Pricing Page", "/pricing")}
                 </div>
               )}
 
-              {/* Testimonials Page Editor */}
-              {pagesSubTab === "testimonials" && (
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
-                  <div className="flex items-center justify-between border-b border-gray-200 pb-2">
-                    <h3 className="font-serif font-bold text-navy text-lg">
-                      Testimonials &amp; Reviews Page (/testimonials)
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab("testimonials")}
-                      className="text-xs text-[#2271b1] font-bold hover:underline flex items-center gap-1 cursor-pointer"
-                    >
-                      <Star className="w-3.5 h-3.5" />
-                      <span>Manage Testimonials List ({formData.testimonials?.length || 0}) →</span>
-                    </button>
-                  </div>
-                  <div className="space-y-4 text-xs">
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Testimonials Page H1 Headline</label>
-                      <input
-                        type="text"
-                        value={formData.seo_testimonials_h1}
-                        onChange={(e) => updateField("seo_testimonials_h1", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-bold text-navy outline-none"
-                      />
+              {/* FAQ & Portfolio Page Editor (Replaced stale Testimonials route) */}
+              {pagesSubTab === "faq" && (
+                <div>
+                  <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
+                    <div className="flex items-center justify-between border-b border-gray-200 pb-2">
+                      <h3 className="font-serif font-bold text-navy text-lg">
+                        FAQ &amp; Published Book Portfolio Page (/faq)
+                      </h3>
+                      <Link
+                        href="/faq"
+                        target="_blank"
+                        className="text-xs text-[#2271b1] font-bold hover:underline flex items-center gap-1"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>View Live /faq →</span>
+                      </Link>
                     </div>
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Testimonials Subtext / Intro</label>
-                      <textarea
-                        rows={3}
-                        value={formData.seo_testimonials_desc}
-                        onChange={(e) => updateField("seo_testimonials_desc", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-sm text-gray-700 outline-none leading-relaxed"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold text-gray-700 mb-1">Testimonials Meta Title</label>
-                      <input
-                        type="text"
-                        value={formData.seo_testimonials_title}
-                        onChange={(e) => updateField("seo_testimonials_title", e.target.value)}
-                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 outline-none font-mono"
-                      />
+                    <div className="space-y-4 text-xs">
+                      <div>
+                        <label className="block font-bold text-gray-700 mb-1">FAQ Page Meta Title</label>
+                        <input
+                          type="text"
+                          value={formData.seo_testimonials_title}
+                          onChange={(e) => updateField("seo_testimonials_title", e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 outline-none font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-gray-700 mb-1">FAQ Page Meta Description</label>
+                        <textarea
+                          rows={3}
+                          value={formData.seo_testimonials_desc}
+                          onChange={(e) => updateField("seo_testimonials_desc", e.target.value)}
+                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-sm text-gray-700 outline-none leading-relaxed"
+                        />
+                      </div>
                     </div>
                   </div>
+                  {renderVisualAddonBox("faq", "FAQ & Portfolio", "/faq")}
                 </div>
               )}
 
@@ -5715,57 +6388,60 @@ export const AdminDashboard: React.FC = () => {
 
               {/* Policies & Legal Guarantees Editor */}
               {pagesSubTab === "policies" && (
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
-                  <h3 className="font-serif font-bold text-navy text-lg border-b border-gray-200 pb-2">
-                    Legal Policies &amp; Author Guarantees (/privacy-policy &amp; /terms-of-service)
-                  </h3>
-                  <div className="p-4 bg-amber-50 rounded-lg border border-amber-200 text-amber-900 text-xs leading-relaxed space-y-1">
-                    <p className="font-bold flex items-center gap-1.5 text-navy">
-                      <CheckCircle className="w-4 h-4 text-gold" />
-                      <span>Ironclad Author Rights Built-in Guarantee:</span>
-                    </p>
-                    <p>
-                      Beyond Book Publishing guarantees 100% author copyright retention, 100% royalty payments directly to authors, and strict Non-Disclosure Agreement (NDA) confidentiality on all ghostwriting projects.
-                    </p>
-                  </div>
-                  <div className="grid sm:grid-cols-2 gap-4 text-xs">
-                    <div className="p-4 bg-gray-50 rounded-lg border border-gray-200 space-y-2">
-                      <h4 className="font-bold text-navy">Privacy Policy (/privacy-policy)</h4>
-                      <p className="text-gray-500 text-[11px]">
-                        Covers GDPR, CCPA, manuscript NDA privacy, and author data encryption.
+                <div>
+                  <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
+                    <h3 className="font-serif font-bold text-navy text-lg border-b border-gray-200 pb-2">
+                      Legal Policies &amp; Author Guarantees (/privacy-policy &amp; /terms-of-service)
+                    </h3>
+                    <div className="p-4 bg-amber-50 rounded-lg border border-amber-200 text-amber-900 text-xs leading-relaxed space-y-1">
+                      <p className="font-bold flex items-center gap-1.5 text-navy">
+                        <CheckCircle className="w-4 h-4 text-gold" />
+                        <span>Ironclad Author Rights Built-in Guarantee:</span>
                       </p>
-                      <Link
-                        href="/privacy-policy"
-                        target="_blank"
-                        className="text-[#2271b1] font-bold inline-flex items-center gap-1 hover:underline"
-                      >
-                        <span>View Live Privacy Policy</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </Link>
-                    </div>
-                    <div className="p-4 bg-gray-50 rounded-lg border border-gray-200 space-y-2">
-                      <h4 className="font-bold text-navy">Terms of Service (/terms-of-service)</h4>
-                      <p className="text-gray-500 text-[11px]">
-                        Covers publishing distribution imprints, revision rounds, and copyright assignments.
+                      <p>
+                        Beyond Book Publishing guarantees 100% author copyright retention, 100% royalty payments directly to authors, and strict Non-Disclosure Agreement (NDA) confidentiality on all ghostwriting projects.
                       </p>
-                      <Link
-                        href="/terms-of-service"
-                        target="_blank"
-                        className="text-[#2271b1] font-bold inline-flex items-center gap-1 hover:underline"
-                      >
-                        <span>View Live Terms of Service</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </Link>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-4 text-xs">
+                      <div className="p-4 bg-gray-50 rounded-lg border border-gray-200 space-y-2">
+                        <h4 className="font-bold text-navy">Privacy Policy (/privacy-policy)</h4>
+                        <p className="text-gray-500 text-[11px]">
+                          Covers GDPR, CCPA, manuscript NDA privacy, and author data encryption.
+                        </p>
+                        <Link
+                          href="/privacy-policy"
+                          target="_blank"
+                          className="text-[#2271b1] font-bold inline-flex items-center gap-1 hover:underline"
+                        >
+                          <span>View Live Privacy Policy</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </Link>
+                      </div>
+                      <div className="p-4 bg-gray-50 rounded-lg border border-gray-200 space-y-2">
+                        <h4 className="font-bold text-navy">Terms of Service (/terms-of-service)</h4>
+                        <p className="text-gray-500 text-[11px]">
+                          Covers publishing distribution imprints, revision rounds, and copyright assignments.
+                        </p>
+                        <Link
+                          href="/terms-of-service"
+                          target="_blank"
+                          className="text-[#2271b1] font-bold inline-flex items-center gap-1 hover:underline"
+                        >
+                          <span>View Live Terms of Service</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </Link>
+                      </div>
                     </div>
                   </div>
+                  {renderVisualAddonBox("policies", "Legal Policies", "/privacy-policy")}
                 </div>
               )}
 
-              {/* Footer & Social Media Links Editor */}
+              {/* Footer Editor */}
               {pagesSubTab === "footer" && (
                 <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-6">
                   <h3 className="font-serif font-bold text-navy text-lg border-b border-gray-200 pb-2">
-                    Footer Bio, Office Info &amp; Social Links
+                    Footer Brand Bio &amp; Description
                   </h3>
                   <div className="space-y-4 text-xs">
                     <div>
@@ -5777,50 +6453,273 @@ export const AdminDashboard: React.FC = () => {
                         className="w-full bg-gray-50 border border-gray-300 rounded-lg p-3 text-sm text-gray-700 outline-none leading-relaxed"
                       />
                     </div>
-
-                    <div className="grid sm:grid-cols-2 gap-4 pt-2 border-t border-gray-150">
-                      <div>
-                        <label className="block font-bold text-gray-700 mb-1">Facebook URL</label>
-                        <input
-                          type="text"
-                          value={formData.facebook_url}
-                          onChange={(e) => updateField("facebook_url", e.target.value)}
-                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2 font-mono outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-bold text-gray-700 mb-1">Twitter / X URL</label>
-                        <input
-                          type="text"
-                          value={formData.twitter_url}
-                          onChange={(e) => updateField("twitter_url", e.target.value)}
-                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2 font-mono outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-bold text-gray-700 mb-1">Instagram URL</label>
-                        <input
-                          type="text"
-                          value={formData.instagram_url}
-                          onChange={(e) => updateField("instagram_url", e.target.value)}
-                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2 font-mono outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-bold text-gray-700 mb-1">LinkedIn URL</label>
-                        <input
-                          type="text"
-                          value={formData.linkedin_url}
-                          onChange={(e) => updateField("linkedin_url", e.target.value)}
-                          className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2 font-mono outline-none"
-                        />
-                      </div>
-                    </div>
                   </div>
                 </div>
               )}
             </div>
-          )}
+            );
+          })()}
+
+          {/* ================= TAB: URL REDIRECTIONS MANAGER (301 / 302 — Full Admin + SEO Role) ================= */}
+          {activeTab === "redirects" && (() => {
+            const rules = formData.redirects || [];
+            const activeCount = rules.filter((r) => r.enabled !== false).length;
+            const filteredRules = rules.filter((r) => {
+              const q = redirectSearch.toLowerCase().trim();
+              if (!q) return true;
+              return (
+                String(r.from || "").toLowerCase().includes(q) ||
+                String(r.to || "").toLowerCase().includes(q) ||
+                String(r.note || "").toLowerCase().includes(q)
+              );
+            });
+
+            return (
+              <div className="space-y-6 animate-fade-in">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h1 className="text-2xl font-serif font-black text-navy">URL Redirections Manager (301 / 302)</h1>
+                      <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-0.5 rounded-full">
+                        {activeCount} Active Rules
+                      </span>
+                    </div>
+                    <p className="text-gray-500 text-xs mt-1">
+                      Server-side HTTP 301 &amp; 302 redirects + SPA routing protection. Redirected URLs are automatically excluded from /sitemap.xml.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleSyncLegacyRedirects}
+                      className="bg-gray-100 hover:bg-gray-200 text-navy text-xs font-bold px-3.5 py-2 rounded-lg flex items-center gap-1.5 cursor-pointer border border-gray-300"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Sync Deleted Legacy Blog 301s</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSaveAll()}
+                      className="bg-[#2271b1] hover:bg-[#135e96] text-white text-xs font-bold px-4 py-2 rounded-lg flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    >
+                      <Save className="w-4 h-4" />
+                      <span>Save Rules</span>
+                    </button>
+                  </div>
+                </div>
+
+                {redirectFeedback && (
+                  <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-bold flex items-center justify-between">
+                    <span>{redirectFeedback}</span>
+                    <button type="button" onClick={() => setRedirectFeedback("")} className="text-emerald-700 cursor-pointer">
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+
+                {/* Add / Edit Redirect Rule Form */}
+                <form onSubmit={handleAddRedirect} className="bg-white rounded-xl border border-gray-200 p-6 shadow-xs space-y-4">
+                  <h3 className="font-serif font-bold text-navy text-base flex items-center gap-2 border-b border-gray-100 pb-2">
+                    <Shuffle className="w-4 h-4 text-[#2271b1]" />
+                    <span>{editingRedirectId ? "Edit Redirect Rule" : "Add New 301 / 302 Redirect"}</span>
+                  </h3>
+
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-4 text-xs">
+                    <div className="md:col-span-4">
+                      <label className="block font-bold text-gray-700 mb-1">Source URL Path (Old URL)</label>
+                      <input
+                        type="text"
+                        value={redirectFrom}
+                        onChange={(e) => setRedirectFrom(e.target.value)}
+                        placeholder="/old-page-slug"
+                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-mono text-navy outline-none focus:border-[#2271b1]"
+                      />
+                    </div>
+
+                    <div className="md:col-span-4">
+                      <label className="block font-bold text-gray-700 mb-1">Target URL (Destination)</label>
+                      <input
+                        type="text"
+                        value={redirectTo}
+                        onChange={(e) => setRedirectTo(e.target.value)}
+                        placeholder="/ or /services/ghost-writing"
+                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-mono text-navy outline-none focus:border-[#2271b1]"
+                      />
+                      <div className="flex flex-wrap gap-1 mt-1.5">
+                        {["/", "/services", "/pricing", "/faq", "/contact"].map((dest) => (
+                          <button
+                            key={dest}
+                            type="button"
+                            onClick={() => setRedirectTo(dest)}
+                            className="text-[10px] bg-gray-100 hover:bg-navy hover:text-white px-2 py-0.5 rounded font-mono cursor-pointer transition-colors"
+                          >
+                            {dest}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <label className="block font-bold text-gray-700 mb-1">HTTP Status</label>
+                      <select
+                        value={redirectType}
+                        onChange={(e) => setRedirectType(Number(e.target.value) === 302 ? 302 : 301)}
+                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 font-bold text-navy outline-none"
+                      >
+                        <option value={301}>301 Permanent</option>
+                        <option value={302}>302 Temporary</option>
+                      </select>
+                    </div>
+
+                    <div className="md:col-span-2 flex items-end gap-2">
+                      <button
+                        type="submit"
+                        className="w-full bg-[#2271b1] hover:bg-[#135e96] text-white font-bold py-2.5 px-4 rounded-lg cursor-pointer shadow-xs"
+                      >
+                        {editingRedirectId ? "Update Rule" : "Add Redirect"}
+                      </button>
+                      {editingRedirectId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingRedirectId(null);
+                            setRedirectFrom("");
+                            setRedirectTo("/");
+                            setRedirectNote("");
+                          }}
+                          className="bg-gray-100 text-gray-700 font-bold py-2.5 px-3 rounded-lg cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="md:col-span-12">
+                      <input
+                        type="text"
+                        value={redirectNote}
+                        onChange={(e) => setRedirectNote(e.target.value)}
+                        placeholder="Optional internal note (e.g. Old deleted campaign URL redirected to homepage)"
+                        className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2 text-gray-700 outline-none"
+                      />
+                    </div>
+                  </div>
+                </form>
+
+                {/* Redirects Rules Table */}
+                <div className="bg-white rounded-xl border border-gray-200 shadow-xs overflow-hidden">
+                  <div className="p-4 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <span className="font-bold text-navy text-xs uppercase tracking-wider">
+                      Configured Redirect Rules ({filteredRules.length})
+                    </span>
+                    <div className="relative sm:w-64">
+                      <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={redirectSearch}
+                        onChange={(e) => setRedirectSearch(e.target.value)}
+                        placeholder="Filter redirects..."
+                        className="w-full bg-gray-50 border border-gray-300 rounded-lg pl-8 pr-2.5 py-1.5 text-xs text-navy outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-gray-50 text-gray-600 font-bold border-b border-gray-200 uppercase text-[10px]">
+                        <tr>
+                          <th className="p-3.5">Source Path</th>
+                          <th className="p-3.5">Target Destination</th>
+                          <th className="p-3.5">Code</th>
+                          <th className="p-3.5">Status</th>
+                          <th className="p-3.5">Note</th>
+                          <th className="p-3.5 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {filteredRules.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="py-10 text-center text-gray-400">
+                              No redirect rules match your search.
+                            </td>
+                          </tr>
+                        ) : (
+                          filteredRules.map((rule) => {
+                            const isEnabled = rule.enabled !== false;
+                            return (
+                              <tr key={rule.id} className="hover:bg-gray-50/80 transition-colors">
+                                <td className="p-3.5 font-mono font-bold text-navy">{rule.from}</td>
+                                <td className="p-3.5 font-mono text-[#2271b1]">
+                                  <span className="inline-flex items-center gap-1">
+                                    <ArrowRight className="w-3 h-3 text-gray-400" />
+                                    <span>{rule.to}</span>
+                                  </span>
+                                </td>
+                                <td className="p-3.5">
+                                  <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                    rule.type === 301 ? "bg-blue-100 text-[#2271b1]" : "bg-amber-100 text-amber-800"
+                                  }`}>
+                                    {rule.type || 301}
+                                  </span>
+                                </td>
+                                <td className="p-3.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleRedirect(rule.id)}
+                                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
+                                      isEnabled ? "bg-emerald-100 text-emerald-800" : "bg-gray-200 text-gray-600"
+                                    }`}
+                                  >
+                                    {isEnabled ? "Active" : "Paused"}
+                                  </button>
+                                </td>
+                                <td className="p-3.5 text-gray-500 max-w-xs truncate">{rule.note || "—"}</td>
+                                <td className="p-3.5 text-right whitespace-nowrap">
+                                  <div className="flex items-center justify-end gap-1.5">
+                                    <a
+                                      href={rule.from}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="p-1.5 text-gray-400 hover:text-navy hover:bg-gray-100 rounded"
+                                      title="Test Redirect in New Tab"
+                                    >
+                                      <ExternalLink className="w-3.5 h-3.5" />
+                                    </a>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingRedirectId(rule.id);
+                                        setRedirectFrom(rule.from);
+                                        setRedirectTo(rule.to);
+                                        setRedirectType(rule.type === 302 ? 302 : 301);
+                                        setRedirectNote(rule.note || "");
+                                      }}
+                                      className="p-1.5 text-[#2271b1] hover:bg-blue-50 rounded cursor-pointer"
+                                      title="Edit Rule"
+                                    >
+                                      <Edit3 className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteRedirect(rule.id)}
+                                      className="p-1.5 text-red-500 hover:bg-red-50 rounded cursor-pointer"
+                                      title="Delete Rule"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* ================= TAB: MEDIA & IMAGES (WITH DIMENSIONS & ALT TAGS) ================= */}
           {activeTab === "media" && (
@@ -6761,7 +7660,7 @@ export const AdminDashboard: React.FC = () => {
                 {/* 1. Core Pages */}
                 <div>
                   <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
-                    1. Core Website Pages (8 Pages):
+                    1. Core Website Pages:
                   </label>
                   <div className="flex flex-wrap gap-1.5">
                     {[
@@ -6770,8 +7669,8 @@ export const AdminDashboard: React.FC = () => {
                       { id: "services", label: "Services Hub", slug: "/services" },
                       { id: "portfolio", label: "Portfolio", slug: "/portfolio" },
                       { id: "pricing", label: "Pricing", slug: "/pricing" },
-                      { id: "blog", label: "Blog Catalog", slug: "/blog" },
-                      { id: "testimonials", label: "Testimonials", slug: "/testimonials" },
+                      ...(allBlogsList.length > 0 ? [{ id: "blog", label: "Blog Catalog", slug: "/blog" }] : []),
+                      { id: "faq", label: "FAQ & Portfolio", slug: "/faq" },
                       { id: "contact", label: "Contact", slug: "/contact" },
                     ]
                       .filter((p) => !seoSearchFilter || p.label.toLowerCase().includes(seoSearchFilter.toLowerCase()))
@@ -7595,27 +8494,67 @@ export const AdminDashboard: React.FC = () => {
                           type="button"
                           onClick={() => {
                             const today = new Date().toISOString().split("T")[0];
+                            const redirectedFroms = new Set(
+                              (formData.redirects || [])
+                                .filter((r) => r.enabled !== false && r.from)
+                                .map((r) => r.from.trim().toLowerCase().replace(/\/+$/, "") || "/")
+                            );
+                            const noindexMap = formData.page_noindex || {};
+                            const isSkipped = (pathStr: string, flag?: boolean) => {
+                              const norm = pathStr.trim().toLowerCase().replace(/\/+$/, "") || "/";
+                              return Boolean(flag || noindexMap[pathStr] || noindexMap[norm] || redirectedFroms.has(norm));
+                            };
+
                             const corePages = [
-                              { loc: "https://beyondbookpublishing.com/", prio: "1.0", freq: "weekly" },
-                              { loc: "https://beyondbookpublishing.com/about", prio: "0.9", freq: "monthly" },
-                              { loc: "https://beyondbookpublishing.com/services", prio: "0.9", freq: "weekly" },
-                              { loc: "https://beyondbookpublishing.com/portfolio", prio: "0.85", freq: "weekly" },
-                              { loc: "https://beyondbookpublishing.com/pricing", prio: "0.85", freq: "monthly" },
-                              { loc: "https://beyondbookpublishing.com/testimonials", prio: "0.8", freq: "monthly" },
-                              { loc: "https://beyondbookpublishing.com/contact", prio: "0.85", freq: "monthly" },
-                              { loc: "https://beyondbookpublishing.com/blog", prio: "0.9", freq: "daily" },
-                            ];
-                            const servicePages = (formData.services || []).map((s) => ({
-                              loc: `https://beyondbookpublishing.com/services/${s.slug}`,
-                              prio: "0.85",
-                              freq: "weekly",
-                            }));
-                            const blogPages = (formData.blogs || []).map((b) => ({
-                              loc: `https://beyondbookpublishing.com/blog/${b.slug}`,
-                              prio: "0.8",
-                              freq: "weekly",
-                            }));
-                            const allUrls = [...corePages, ...servicePages, ...blogPages];
+                              { path: "/", prio: "1.0", freq: "weekly" },
+                              { path: "/about", prio: "0.9", freq: "monthly" },
+                              { path: "/services", prio: "0.9", freq: "weekly" },
+                              { path: "/portfolio", prio: "0.85", freq: "weekly" },
+                              { path: "/pricing", prio: "0.85", freq: "monthly" },
+                              { path: "/pricing/writing", prio: "0.75", freq: "monthly" },
+                              { path: "/pricing/publishing", prio: "0.75", freq: "monthly" },
+                              { path: "/faq", prio: "0.8", freq: "monthly" },
+                              { path: "/contact", prio: "0.85", freq: "monthly" },
+                              { path: "/privacy-policy", prio: "0.3", freq: "yearly" },
+                              { path: "/terms-of-service", prio: "0.3", freq: "yearly" },
+                            ]
+                              .filter((p) => !isSkipped(p.path))
+                              .map((p) => ({
+                                loc: p.path === "/" ? "https://beyondbookpublishing.com/" : `https://beyondbookpublishing.com${p.path}`,
+                                prio: p.prio,
+                                freq: p.freq,
+                              }));
+
+                            const servicePages = allServicesList
+                              .filter((s) => !isSkipped(`/services/${s.slug}`, s.noindex))
+                              .map((s) => ({
+                                loc: `https://beyondbookpublishing.com/services/${s.slug}`,
+                                prio: "0.85",
+                                freq: "monthly",
+                              }));
+
+                            const activeBlogs = Array.isArray(formData.blogs) ? formData.blogs : [];
+                            const blogHub =
+                              activeBlogs.length > 0 && !isSkipped("/blog")
+                                ? [{ loc: "https://beyondbookpublishing.com/blog", prio: "0.85", freq: "daily" }]
+                                : [];
+                            const blogPages = activeBlogs
+                              .filter((b) => !isSkipped(`/blog/${b.slug}`, b.noindex))
+                              .map((b) => ({
+                                loc: `https://beyondbookpublishing.com/blog/${b.slug}`,
+                                prio: "0.8",
+                                freq: "monthly",
+                              }));
+
+                            const customPageUrls = (formData.custom_pages || [])
+                              .filter((cp) => cp.status === "published" && cp.slug && !isSkipped(`/${cp.slug}`, cp.noindex))
+                              .map((cp) => ({
+                                loc: `https://beyondbookpublishing.com/${cp.slug}`,
+                                prio: "0.75",
+                                freq: "monthly",
+                              }));
+
+                            const allUrls = [...corePages, ...servicePages, ...blogHub, ...blogPages, ...customPageUrls];
                             const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${allUrls
                               .map(
                                 (u) =>
@@ -7623,7 +8562,7 @@ export const AdminDashboard: React.FC = () => {
                               )
                               .join("\n")}\n</urlset>`;
                             updateField("custom_sitemap_xml", xml);
-                            setSitemapUploadFeedback(`Generated fresh dynamic sitemap with ${allUrls.length} pages (all 15 services + blogs)!`);
+                            setSitemapUploadFeedback(`Generated clean XML sitemap with ${allUrls.length} indexable URLs (excluding noindex & redirected URLs)!`);
                           }}
                           className="bg-gray-100 hover:bg-gray-200 text-navy text-[11px] font-bold px-2.5 py-1 rounded cursor-pointer"
                         >
@@ -7754,13 +8693,7 @@ export const AdminDashboard: React.FC = () => {
                               "contactType": "customer service",
                               "areaServed": "US",
                               "availableLanguage": "en"
-                            },
-                            "sameAs": [
-                              formData.facebook_url,
-                              formData.twitter_url,
-                              formData.instagram_url,
-                              formData.linkedin_url
-                            ].filter(Boolean)
+                            }
                           }, null, 2);
                           updateField("custom_schema_json", org);
                           setSchemaValidationStatus("valid");
@@ -7794,9 +8727,9 @@ export const AdminDashboard: React.FC = () => {
             <div className="space-y-6 animate-fade-in">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-200">
                 <div>
-                  <h1 className="text-2xl font-serif font-black text-navy">Contact Info &amp; Social Links</h1>
+                  <h1 className="text-2xl font-serif font-black text-navy">Contact Information</h1>
                   <p className="text-gray-500 text-xs mt-1">
-                    Update phone numbers, contact email, physical office address, and social links.
+                    Update phone numbers, contact email, physical office address, and working hours.
                   </p>
                 </div>
                 <button
@@ -7847,48 +8780,6 @@ export const AdminDashboard: React.FC = () => {
                       value={formData.working_hours}
                       onChange={(e) => updateField("working_hours", e.target.value)}
                       className="w-full bg-gray-50 border border-gray-300 rounded-lg p-2.5 text-gray-800 outline-none"
-                    />
-                  </div>
-                </div>
-
-                <h3 className="font-serif font-bold text-navy text-lg border-t border-gray-200 pt-6 pb-2">
-                  Social Media Links
-                </h3>
-                <div className="grid md:grid-cols-2 gap-4 text-xs">
-                  <div>
-                    <label className="block font-bold text-gray-600 mb-1">Facebook URL</label>
-                    <input
-                      type="text"
-                      value={formData.facebook_url}
-                      onChange={(e) => updateField("facebook_url", e.target.value)}
-                      className="w-full bg-gray-50 border border-gray-300 rounded p-2 outline-none font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-gray-600 mb-1">Twitter / X URL</label>
-                    <input
-                      type="text"
-                      value={formData.twitter_url}
-                      onChange={(e) => updateField("twitter_url", e.target.value)}
-                      className="w-full bg-gray-50 border border-gray-300 rounded p-2 outline-none font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-gray-600 mb-1">Instagram URL</label>
-                    <input
-                      type="text"
-                      value={formData.instagram_url}
-                      onChange={(e) => updateField("instagram_url", e.target.value)}
-                      className="w-full bg-gray-50 border border-gray-300 rounded p-2 outline-none font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-bold text-gray-600 mb-1">LinkedIn URL</label>
-                    <input
-                      type="text"
-                      value={formData.linkedin_url}
-                      onChange={(e) => updateField("linkedin_url", e.target.value)}
-                      className="w-full bg-gray-50 border border-gray-300 rounded p-2 outline-none font-mono"
                     />
                   </div>
                 </div>
@@ -8673,6 +9564,7 @@ export const AdminDashboard: React.FC = () => {
                   <button
                     onClick={async () => {
                       if (window.confirm("Are you sure you want to reset everything back to default factory settings?")) {
+                        isDirtyRef.current = false;
                         await resetToDefaults(authToken);
                         alert("Reset complete!");
                       }

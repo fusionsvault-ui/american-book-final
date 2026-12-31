@@ -4,6 +4,7 @@ import { Breadcrumbs } from "../components/Breadcrumbs";
 import { QuoteModal } from "../components/QuoteModal";
 import { PortfolioShowcase } from "../components/PortfolioShowcase";
 import { useCMS } from "../components/CMSContext";
+import { ExtraPageContent } from "../components/ExtraPageContent";
 import { FAQ_ITEMS } from "../data/websiteData";
 import { ChevronDown, HelpCircle, ShieldCheck, BookOpen, Award, ArrowRight } from "lucide-react";
 
@@ -174,6 +175,8 @@ export const Faq: React.FC = () => {
           </button>
         </div>
       </section>
+
+      <ExtraPageContent pageKey="faq" />
 
       <QuoteModal
         open={modalOpen}

@@ -4,6 +4,7 @@ import { useCMS, fallbackCMSData } from "../components/CMSContext";
 import { Layout } from "../components/Layout";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { QuoteModal } from "../components/QuoteModal";
+import { ExtraPageContent } from "../components/ExtraPageContent";
 import {
   ShieldCheck,
   CheckCircle2,
@@ -352,6 +353,8 @@ export const About: React.FC = () => {
           </div>
         </div>
       </section>
+
+      <ExtraPageContent pageKey="about" />
 
       <QuoteModal
         open={modalOpen}

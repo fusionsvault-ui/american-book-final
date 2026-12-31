@@ -4,6 +4,7 @@ import { Layout } from "../components/Layout";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { Mail, Phone, Clock, MapPin, Send, CheckCircle2, Star } from "lucide-react";
 import { submitLead } from "../lib/leads";
+import { ExtraPageContent } from "../components/ExtraPageContent";
 
 export const Contact: React.FC = () => {
   const { data: cms } = useCMS();
@@ -307,6 +308,8 @@ export const Contact: React.FC = () => {
           </div>
         </div>
       </section>
+
+      <ExtraPageContent pageKey="contact" />
     </Layout>
   );
 };

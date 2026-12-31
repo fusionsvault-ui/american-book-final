@@ -7,6 +7,7 @@ import { QuoteModal } from "../components/QuoteModal";
 import { PRICING_PACKAGES, PRICING_CATEGORIES } from "../data/websiteData";
 import { Check, Sparkles, ChevronRight, FileText, ShieldCheck, Clock, Award, Phone } from "lucide-react";
 import { submitLead } from "../lib/leads";
+import { ExtraPageContent } from "../components/ExtraPageContent";
 
 export const Pricing: React.FC = () => {
   const { data: cms } = useCMS();
@@ -378,6 +379,8 @@ export const Pricing: React.FC = () => {
           </div>
         </div>
       </section>
+
+      <ExtraPageContent pageKey="pricing" />
 
       <QuoteModal
         open={modalOpen}

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link } from "wouter";
 import { useCMS } from "./CMSContext";
-import { Facebook, Twitter, Instagram, Linkedin, ArrowRight, CheckCircle2, BookOpen } from "lucide-react";
+import { ArrowRight, CheckCircle2, BookOpen } from "lucide-react";
 import { submitLead } from "../lib/leads";
 
 export const Footer: React.FC = () => {

@@ -3,7 +3,6 @@ import { Link } from "wouter";
 import { Layout } from "../components/Layout";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { useCMS } from "../components/CMSContext";
-import { BLOG_POSTS } from "../data/websiteData";
 import {
   Calendar,
   Clock,
@@ -19,7 +18,7 @@ import {
 
 export const Blog: React.FC = () => {
   const { data: cms } = useCMS();
-  const allPosts = cms.blogs && cms.blogs.length > 0 ? cms.blogs : BLOG_POSTS;
+  const allPosts = cms.blogs || [];
 
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
@@ -212,7 +211,24 @@ export const Blog: React.FC = () => {
           )}
 
           {/* Posts Grid (All other articles or all filtered) */}
-          {filteredPosts.length === 0 ? (
+          {allPosts.length === 0 ? (
+            <div className="bg-white rounded-2xl p-12 text-center max-w-lg mx-auto border border-gray-200 space-y-4">
+              <BookOpen className="w-10 h-10 text-gold mx-auto" />
+              <h2 className="text-xl font-serif font-bold text-navy">
+                No Articles Published Yet
+              </h2>
+              <p className="text-gray-600 text-sm font-normal">
+                Explore our full suite of ghostwriting, editing, cover design, and book publishing solutions.
+              </p>
+              <Link
+                href="/services"
+                className="inline-flex items-center gap-1.5 bg-navy text-white hover:bg-gold hover:text-navy px-5 py-2.5 rounded-lg text-xs font-bold transition-colors"
+              >
+                Explore Publishing Services
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          ) : filteredPosts.length === 0 ? (
             <div className="bg-white rounded-2xl p-12 text-center max-w-md mx-auto border border-gray-200">
               <p className="text-gray-600 text-base font-normal">
                 No guides found matching &quot;{searchQuery}&quot;.

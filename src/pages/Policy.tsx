@@ -4,6 +4,7 @@ import { Layout } from "../components/Layout";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { ShieldCheck, FileText, Lock, CheckCircle2, ArrowRight } from "lucide-react";
 import { useCMS } from "../components/CMSContext";
+import { ExtraPageContent } from "../components/ExtraPageContent";
 
 export const Policy: React.FC = () => {
   const { data: cms } = useCMS();
@@ -200,6 +201,8 @@ export const Policy: React.FC = () => {
           </div>
         </div>
       </section>
+
+      <ExtraPageContent pageKey="policies" />
     </Layout>
   );
 };
