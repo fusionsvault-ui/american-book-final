@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { BlogPostItem, PortfolioBookItem, PricingPackageItem, TestimonialItem, CustomPageItem, HostingSettings, AgentProfileSettings, RedirectRule } from "../types";
+import { BlogPostItem, PortfolioBookItem, PricingPackageItem, TestimonialItem, CustomPageItem, HostingSettings, AgentProfileSettings, RedirectRule, CustomFieldPair, MediaItem } from "../types";
 import { PORTFOLIO_BOOKS, PRICING_PACKAGES, TESTIMONIALS } from "../data/websiteData";
 import { SERVICES, ServiceItem } from "../data/servicesData";
 
@@ -133,6 +133,13 @@ export interface CMSData {
   custom_pages?: CustomPageItem[];
   redirects?: RedirectRule[];
   page_extra_sections?: Record<string, string>;
+  page_custom_fields?: Record<string, CustomFieldPair[]>;
+  page_tags?: Record<string, string[]>;
+  page_focus_keywords?: Record<string, string>;
+  page_schema_map?: Record<string, string>;
+  page_schema_type?: Record<string, string>;
+  page_featured_images?: Record<string, { url: string; alt: string }>;
+  media_library?: MediaItem[];
   hosting_settings?: HostingSettings;
   agent_profile?: AgentProfileSettings;
 }
@@ -397,6 +404,13 @@ export const fallbackCMSData: CMSData = {
   custom_pages: [],
   redirects: LEGACY_BLOG_REDIRECTS,
   page_extra_sections: {},
+  page_custom_fields: {},
+  page_tags: {},
+  page_focus_keywords: {},
+  page_schema_map: {},
+  page_schema_type: {},
+  page_featured_images: {},
+  media_library: [],
   hosting_settings: {
     planName: "Enterprise NVMe SSD Cloud Hosting",
     startDate: "2026-10-12",
@@ -687,6 +701,31 @@ const mergeCMSDataStatic = (remote: Partial<CMSData>, base: CMSData = fallbackCM
       remote.page_extra_sections && typeof remote.page_extra_sections === "object"
         ? remote.page_extra_sections
         : base.page_extra_sections || {},
+    page_custom_fields:
+      remote.page_custom_fields && typeof remote.page_custom_fields === "object"
+        ? remote.page_custom_fields
+        : base.page_custom_fields || {},
+    page_tags:
+      remote.page_tags && typeof remote.page_tags === "object"
+        ? remote.page_tags
+        : base.page_tags || {},
+    page_focus_keywords:
+      remote.page_focus_keywords && typeof remote.page_focus_keywords === "object"
+        ? remote.page_focus_keywords
+        : base.page_focus_keywords || {},
+    page_schema_map:
+      remote.page_schema_map && typeof remote.page_schema_map === "object"
+        ? remote.page_schema_map
+        : base.page_schema_map || {},
+    page_schema_type:
+      remote.page_schema_type && typeof remote.page_schema_type === "object"
+        ? remote.page_schema_type
+        : base.page_schema_type || {},
+    page_featured_images:
+      remote.page_featured_images && typeof remote.page_featured_images === "object"
+        ? remote.page_featured_images
+        : base.page_featured_images || {},
+    media_library: Array.isArray(remote.media_library) ? remote.media_library : (base.media_library || []),
     favicon_url:
       !remote.favicon_url || remote.favicon_url === "/favicon.ico"
         ? base.favicon_url

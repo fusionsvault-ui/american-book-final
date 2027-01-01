@@ -17,6 +17,7 @@ interface LayoutProps {
   noindex?: boolean;
   ogImage?: string;
   canonicalUrl?: string;
+  pageKey?: string;
 }
 
 export const Layout: React.FC<LayoutProps> = ({
@@ -28,9 +29,35 @@ export const Layout: React.FC<LayoutProps> = ({
   noindex,
   ogImage,
   canonicalUrl,
+  pageKey,
 }) => {
   const { data: cms } = useCMS();
   const [showChat, setShowChat] = React.useState(false);
+
+  const currentPath = typeof window !== "undefined" ? window.location.pathname : "/";
+  const resolvedPageKey =
+    pageKey ||
+    (currentPath === "/"
+      ? "home"
+      : currentPath === "/about"
+      ? "about"
+      : currentPath === "/services"
+      ? "services"
+      : currentPath === "/portfolio"
+      ? "portfolio"
+      : currentPath.startsWith("/pricing")
+      ? "pricing"
+      : currentPath === "/faq"
+      ? "faq"
+      : currentPath === "/contact"
+      ? "contact"
+      : currentPath === "/privacy-policy" || currentPath === "/terms-of-service"
+      ? "policies"
+      : currentPath === "/blog"
+      ? "blog"
+      : currentPath === "/sitemap"
+      ? "sitemap"
+      : "");
 
   useEffect(() => {
     // Load Chat Assistant smoothly right after initial mount
@@ -103,7 +130,8 @@ export const Layout: React.FC<LayoutProps> = ({
 
   // Schema.org Structured Data JSON-LD injection
   useEffect(() => {
-    const rawSchema = schemaMarkup || cms?.custom_schema_json;
+    const pageSpecificSchema = resolvedPageKey ? cms?.page_schema_map?.[resolvedPageKey] : "";
+    const rawSchema = schemaMarkup || pageSpecificSchema || cms?.custom_schema_json;
     const existingTag = document.getElementById("structured-data-schema") as HTMLScriptElement | null;
     if (rawSchema && rawSchema.trim()) {
       let schemaTag = existingTag;
@@ -122,7 +150,7 @@ export const Layout: React.FC<LayoutProps> = ({
     } else if (existingTag) {
       existingTag.remove();
     }
-  }, [schemaMarkup, cms?.custom_schema_json]);
+  }, [schemaMarkup, resolvedPageKey, cms?.page_schema_map, cms?.custom_schema_json]);
 
   // Propagate Centralized SEO: site-wide or page-specific noindex, titles, descriptions, and canonicals
   useEffect(() => {
@@ -193,6 +221,7 @@ export const Layout: React.FC<LayoutProps> = ({
     // 3b. Propagate Meta Keywords
     const effectiveKeywords =
       keywords ||
+      (resolvedPageKey ? cms?.page_focus_keywords?.[resolvedPageKey] : "") ||
       cms?.global_meta_defaults?.default_keywords ||
       cms?.site_keywords ||
       "";
@@ -229,14 +258,15 @@ export const Layout: React.FC<LayoutProps> = ({
     if (twUrl) twUrl.setAttribute("content", currentCanonicalHref);
 
     // 5. Propagate OG / Twitter Image
-    const effectiveOgImg = ogImage || cms?.global_meta_defaults?.default_og_image || cms?.og_image_url;
+    const pageFeaturedImg = resolvedPageKey ? cms?.page_featured_images?.[resolvedPageKey]?.url : "";
+    const effectiveOgImg = ogImage || pageFeaturedImg || cms?.global_meta_defaults?.default_og_image || cms?.og_image_url;
     if (effectiveOgImg) {
       const ogImgTag = document.querySelector('meta[property="og:image"]');
       if (ogImgTag) ogImgTag.setAttribute("content", effectiveOgImg);
       const twImgTag = document.querySelector('meta[name="twitter:image"]');
       if (twImgTag) twImgTag.setAttribute("content", effectiveOgImg);
     }
-  }, [title, description, keywords, noindex, ogImage, canonicalUrl, cms?.global_noindex, cms?.page_noindex, cms?.global_meta_defaults, cms?.canonical_url, cms?.site_keywords]);
+  }, [title, description, keywords, noindex, ogImage, canonicalUrl, resolvedPageKey, cms?.global_noindex, cms?.page_noindex, cms?.page_focus_keywords, cms?.page_featured_images, cms?.global_meta_defaults, cms?.canonical_url, cms?.site_keywords, cms?.og_image_url]);
 
   // Global capture listener to ensure ANY link click resets scroll position to the top
   useEffect(() => {

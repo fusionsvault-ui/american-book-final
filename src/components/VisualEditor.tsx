@@ -32,6 +32,7 @@ interface VisualEditorProps {
   placeholder?: string;
   minHeight?: number;
   label?: string;
+  onRequestMedia?: (insertCb: (url: string, alt: string) => void) => void;
 }
 
 const INTERNAL_PAGE_SUGGESTIONS = [
@@ -59,9 +60,10 @@ export function sanitizeEditorHtml(rawHtml: string): string {
 export const VisualEditor: React.FC<VisualEditorProps> = ({
   value,
   onChange,
-  placeholder = "Start writing or insert a WordPress block...",
+  placeholder = "Start writing or choose a block...",
   minHeight = 360,
   label,
+  onRequestMedia,
 }) => {
   const editorRef = useRef<HTMLDivElement | null>(null);
   const [mode, setMode] = useState<"visual" | "html">("visual");
@@ -216,50 +218,71 @@ export const VisualEditor: React.FC<VisualEditorProps> = ({
   };
 
   return (
-    <div className="border border-[#c3c4c7] rounded-md bg-white overflow-hidden shadow-xs">
-      {/* Top WordPress Bar: Label + Visual / Code Tabs */}
+    <div className="border border-[#c3c4c7] rounded-sm bg-white overflow-hidden shadow-2xs">
+      {/* Top Classic Editor Bar: Add Media + Visual / Code Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[#f6f7f7] border-b border-[#dcdcde]">
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#1d2327]">
-            <Sparkles className="w-3.5 h-3.5 text-[#2271b1]" />
-            {label || "WordPress Visual Block Editor"}
-          </span>
-          <span className="text-[10px] text-[#646970] bg-white border border-[#dcdcde] px-2 py-0.5 rounded">
-            {stats.words} words · {stats.chars} chars
+          <button
+            type="button"
+            onClick={() => {
+              saveSelection();
+              if (onRequestMedia) {
+                onRequestMedia((url, alt) => {
+                  const safeAlt = (alt || "Beyond Book Publishing illustration").replace(/"/g, "&quot;");
+                  insertHtmlSnippet(
+                    `<figure class="my-5"><img src="${url}" alt="${safeAlt}" loading="lazy" decoding="async" class="w-full rounded-lg border border-gray-200" /><figcaption class="text-xs text-gray-500 mt-1.5 text-center">${safeAlt}</figcaption></figure><p><br/></p>`
+                  );
+                });
+              } else {
+                setImageModalOpen((o) => !o);
+                setLinkModalOpen(false);
+                setBlockMenuOpen(false);
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white hover:bg-[#f0f0f1] border border-[#2271b1] text-[#2271b1] rounded-sm text-xs font-semibold cursor-pointer"
+          >
+            <ImageIcon className="w-3.5 h-3.5" />
+            <span>Add Media</span>
+          </button>
+          {label && (
+            <span className="text-xs font-semibold text-[#1d2327]">{label}</span>
+          )}
+          <span className="text-[11px] text-[#646970] tabular-nums">
+            {stats.words} words
           </span>
         </div>
 
-        <div className="flex items-center bg-[#e9eaec] p-0.5 rounded border border-[#c3c4c7]">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => handleModeSwitch("visual")}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1 px-3 py-1 rounded-t border text-xs font-semibold cursor-pointer transition-colors ${
               mode === "visual"
-                ? "bg-white text-[#1d2327] shadow-2xs"
-                : "text-[#50575e] hover:text-[#1d2327]"
+                ? "bg-white text-[#1d2327] border-[#c3c4c7]"
+                : "bg-[#ebebeb] text-[#50575e] border-[#dcdcde] hover:text-[#1d2327]"
             }`}
           >
             <Eye className="w-3 h-3" />
-            Visual
+            <span>Visual</span>
           </button>
           <button
             type="button"
             onClick={() => handleModeSwitch("html")}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1 px-3 py-1 rounded-t border text-xs font-semibold cursor-pointer transition-colors ${
               mode === "html"
-                ? "bg-white text-[#1d2327] shadow-2xs"
-                : "text-[#50575e] hover:text-[#1d2327]"
+                ? "bg-white text-[#1d2327] border-[#c3c4c7]"
+                : "bg-[#ebebeb] text-[#50575e] border-[#dcdcde] hover:text-[#1d2327]"
             }`}
           >
             <Code2 className="w-3 h-3" />
-            HTML / Code
+            <span>Code</span>
           </button>
         </div>
       </div>
 
       {/* Formatting Toolbar */}
       <div className="flex flex-wrap items-center gap-1 px-2.5 py-2 bg-[#f0f0f1] border-b border-[#dcdcde]">
-        {/* Insert WordPress Content Block */}
+        {/* Insert Content Block */}
         <div className="relative">
           <button
             type="button"
@@ -269,22 +292,22 @@ export const VisualEditor: React.FC<VisualEditorProps> = ({
               setLinkModalOpen(false);
               setImageModalOpen(false);
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#2271b1] hover:bg-[#135e96] text-white text-[11px] font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-[#2271b1] hover:bg-[#135e96] text-white text-[11px] font-semibold cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            Add Block
+            <span>Add Block</span>
           </button>
 
           {blockMenuOpen && (
-            <div className="absolute left-0 top-full mt-1 w-64 bg-white border border-[#c3c4c7] rounded shadow-lg z-30 p-1.5 space-y-1">
+            <div className="absolute left-0 top-full mt-1 w-64 bg-white border border-[#c3c4c7] rounded-sm shadow-lg z-30 p-1.5 space-y-1">
               <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[#646970]">
-                WordPress Content Blocks
+                Content Blocks
               </div>
               <button
                 type="button"
                 onClick={() =>
                   insertHtmlSnippet(
-                    `<div class="wp-callout-box bg-amber-50 border-l-4 border-amber-400 p-5 rounded-r-xl my-5"><p class="font-bold text-[#07082a] mb-1">Key Author Takeaway</p><p class="text-sm text-gray-700 m-0">Share your core publishing insight or editorial tip here.</p></div><p><br/></p>`
+                    `<div class="bg-amber-50 border border-amber-300 p-5 rounded-lg my-5"><p class="font-bold text-[#07082a] mb-1">Key Author Takeaway</p><p class="text-sm text-gray-700 m-0">Share your core publishing insight or editorial tip here.</p></div><p><br/></p>`
                   )
                 }
                 className="w-full text-left px-2.5 py-2 rounded hover:bg-[#f0f6fc] text-xs font-medium text-[#1d2327] flex items-center gap-2 cursor-pointer"
@@ -633,7 +656,7 @@ export const VisualEditor: React.FC<VisualEditorProps> = ({
           onMouseUp={saveSelection}
           data-placeholder={placeholder}
           style={{ minHeight: `${minHeight}px` }}
-          className="p-5 bg-white text-[#1e293b] text-sm md:text-base leading-relaxed focus:outline-none overflow-y-auto [&_h1]:text-3xl [&_h1]:font-serif [&_h1]:font-black [&_h1]:text-[#07082a] [&_h1]:mb-3 [&_h2]:text-2xl [&_h2]:font-serif [&_h2]:font-bold [&_h2]:text-[#07082a] [&_h2]:mt-5 [&_h2]:mb-2.5 [&_h3]:text-xl [&_h3]:font-serif [&_h3]:font-bold [&_h3]:text-[#07082a] [&_h3]:mt-4 [&_h3]:mb-2 [&_h4]:text-lg [&_h4]:font-bold [&_h4]:text-[#07082a] [&_h4]:mb-1.5 [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:mb-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:mb-3 [&_blockquote]:border-l-4 [&_blockquote]:border-[#f5c518] [&_blockquote]:bg-amber-50/70 [&_blockquote]:pl-4 [&_blockquote]:py-2.5 [&_blockquote]:pr-3 [&_blockquote]:my-4 [&_blockquote]:italic [&_a]:text-[#2271b1] [&_a]:underline empty:before:content-[attr(data-placeholder)] empty:before:text-gray-400"
+          className="p-5 bg-white text-[#1e293b] text-sm md:text-base leading-relaxed focus:outline-none overflow-y-auto [&_h1]:text-3xl [&_h1]:font-serif [&_h1]:font-black [&_h1]:text-[#07082a] [&_h1]:mb-3 [&_h2]:text-2xl [&_h2]:font-serif [&_h2]:font-bold [&_h2]:text-[#07082a] [&_h2]:mt-5 [&_h2]:mb-2.5 [&_h3]:text-xl [&_h3]:font-serif [&_h3]:font-bold [&_h3]:text-[#07082a] [&_h3]:mt-4 [&_h3]:mb-2 [&_h4]:text-lg [&_h4]:font-bold [&_h4]:text-[#07082a] [&_h4]:mb-1.5 [&_p]:mb-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:mb-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:mb-3 [&_blockquote]:border [&_blockquote]:border-amber-300 [&_blockquote]:bg-amber-50/70 [&_blockquote]:rounded [&_blockquote]:p-4 [&_blockquote]:my-4 [&_blockquote]:italic [&_a]:text-[#2271b1] [&_a]:underline empty:before:content-[attr(data-placeholder)] empty:before:text-gray-400"
         />
       ) : (
         <textarea

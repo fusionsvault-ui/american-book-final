@@ -15,6 +15,7 @@ const Blog = lazy(() => import("./pages/Blog").then((m) => ({ default: m.Blog })
 const BlogPost = lazy(() => import("./pages/BlogPost").then((m) => ({ default: m.BlogPost })));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard").then((m) => ({ default: m.AdminDashboard })));
 const Policy = lazy(() => import("./pages/Policy").then((m) => ({ default: m.Policy })));
+const Sitemap = lazy(() => import("./pages/Sitemap").then((m) => ({ default: m.Sitemap })));
 const CustomPage = lazy(() => import("./pages/CustomPage").then((m) => ({ default: m.CustomPage })));
 const NotFound = lazy(() => import("./pages/NotFound").then((m) => ({ default: m.NotFound })));
 
@@ -81,6 +82,7 @@ export default function App() {
             <Route path="/privacy" component={Policy} />
             <Route path="/terms" component={Policy} />
             <Route path="/admin" component={AdminDashboard} />
+            <Route path="/sitemap" component={Sitemap} />
             <Route path="/page/:slug" component={CustomPage} />
             <Route path="/:slug" component={CustomPage} />
             <Route component={NotFound} />

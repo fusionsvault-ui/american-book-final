@@ -47,6 +47,7 @@ export const CustomPage: React.FC = () => {
       description={page.metaDesc || page.excerpt || `${page.title} - Beyond Book Publishing.`}
       keywords={page.focusKeywords}
       noindex={page.noindex}
+      ogImage={page.featuredImg}
       schemaMarkup={pageSchema}
     >
       {/* Hero Banner */}

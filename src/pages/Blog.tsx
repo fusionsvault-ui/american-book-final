@@ -18,7 +18,7 @@ import {
 
 export const Blog: React.FC = () => {
   const { data: cms } = useCMS();
-  const allPosts = cms.blogs || [];
+  const allPosts = (cms.blogs || []).filter((p) => p.status !== "draft");
 
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");

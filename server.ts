@@ -55,13 +55,18 @@ app.use((req, res, next) => {
 });
 
 // Serve public assets directly with proper cache headers (7-day client cache)
-app.use(
-  express.static(path.join(process.cwd(), "public"), {
-    maxAge: "7d",
-    etag: true,
-    lastModified: true,
-  })
-);
+// Skip /sitemap.xml and /robots.txt so dynamic CMS handlers always serve live rules
+const publicStaticMiddleware = express.static(path.join(process.cwd(), "public"), {
+  maxAge: "7d",
+  etag: true,
+  lastModified: true,
+});
+app.use((req, res, next) => {
+  if (req.path === "/sitemap.xml" || req.path === "/robots.txt") {
+    return next();
+  }
+  return publicStaticMiddleware(req, res, next);
+});
 
 // Redirect/Proxy missing static assets to the upstream Replit site to ensure all images load perfectly
 app.use((req, res, next) => {
@@ -812,6 +817,124 @@ app.post("/api/admin/content", requireAdminRole("full", "seo"), async (req, res)
   return res.json({ success: true, data: sanitizePublicCMS(cmsContent) });
 });
 
+// WordPress-Style Image Upload & Media Library API Endpoints
+app.post("/api/admin/upload-media", requireAdminRole("full", "seo"), async (req, res) => {
+  try {
+    const { filename, mimeType, dataBase64, alt, title } = req.body || {};
+    if (!dataBase64 || typeof dataBase64 !== "string") {
+      return res.status(400).json({ success: false, error: "Image data is required" });
+    }
+
+    const base64Clean = dataBase64.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, "");
+    const buffer = Buffer.from(base64Clean, "base64");
+    if (buffer.length > 6 * 1024 * 1024) {
+      return res.status(413).json({ success: false, error: "Image size must be under 6 MB" });
+    }
+
+    const allowedExtMap: Record<string, string> = {
+      "image/webp": ".webp",
+      "image/png": ".png",
+      "image/jpeg": ".jpg",
+      "image/jpg": ".jpg",
+      "image/gif": ".gif",
+      "image/svg+xml": ".svg",
+    };
+    const rawExt = path.extname(String(filename || "")).toLowerCase();
+    const safeExt =
+      allowedExtMap[String(mimeType || "").toLowerCase()] ||
+      ([".webp", ".png", ".jpg", ".jpeg", ".gif", ".svg"].includes(rawExt) ? rawExt : ".webp");
+
+    const baseName = String(filename || "media")
+      .replace(/\.[^.]+$/, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48) || "image";
+
+    const uniqueName = `${Date.now()}-${baseName}${safeExt}`;
+    const uploadsDir = isVercel ? "/tmp/uploads" : path.join(process.cwd(), "public", "uploads");
+    let finalUrl = `data:${mimeType || "image/webp"};base64,${base64Clean}`;
+
+    try {
+      fs.mkdirSync(uploadsDir, { recursive: true });
+      fs.writeFileSync(path.join(uploadsDir, uniqueName), buffer);
+      if (!isVercel) {
+        finalUrl = `/uploads/${uniqueName}`;
+      }
+    } catch (writeErr) {
+      console.warn("[MEDIA UPLOAD] Disk write fallback to inline data URL:", writeErr);
+    }
+
+    const mediaEntry = {
+      id: `media_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      url: finalUrl,
+      title: String(title || baseName.replace(/-/g, " ")).trim(),
+      alt: String(alt || "").trim(),
+      uploadedAt: new Date().toISOString(),
+    };
+
+    const existingLib = Array.isArray(cmsContent.media_library) ? cmsContent.media_library : [];
+    cmsContent.media_library = [mediaEntry, ...existingLib.filter((m: any) => m?.url !== finalUrl)].slice(0, 120);
+
+    try {
+      if (firestoreDb) {
+        await fsSetDoc(fsDoc(firestoreDb, "cms", "website_content"), {
+          media_library: cmsContent.media_library,
+          updatedAt: new Date().toISOString(),
+        }, { merge: true });
+      }
+      if (!isVercel) {
+        fs.writeFileSync(CMS_WRITE_FILE, JSON.stringify(cmsContent, null, 2), "utf-8");
+      }
+    } catch {}
+
+    return res.status(201).json({ success: true, item: mediaEntry });
+  } catch (err) {
+    console.error("[MEDIA UPLOAD] Error:", err);
+    return res.status(500).json({ success: false, error: "Failed to upload media" });
+  }
+});
+
+app.get("/api/admin/media", requireAdminRole("full", "seo"), (_req, res) => {
+  const results: Array<{ id: string; url: string; title: string; alt: string; uploadedAt?: string }> = [];
+  const seen = new Set<string>();
+
+  const savedLib = Array.isArray(cmsContent.media_library) ? cmsContent.media_library : [];
+  for (const item of savedLib) {
+    if (item?.url && !seen.has(item.url)) {
+      seen.add(item.url);
+      results.push(item);
+    }
+  }
+
+  const scanDirs = [
+    { dir: path.join(process.cwd(), "public", "uploads"), prefix: "/uploads/" },
+    { dir: path.join(process.cwd(), "public", "images"), prefix: "/images/" },
+    { dir: path.join(process.cwd(), "public", "books"), prefix: "/books/" },
+  ];
+
+  for (const { dir, prefix } of scanDirs) {
+    try {
+      if (!fs.existsSync(dir)) continue;
+      for (const file of fs.readdirSync(dir)) {
+        const ext = path.extname(file).toLowerCase();
+        if (![".webp", ".png", ".jpg", ".jpeg", ".gif", ".svg"].includes(ext)) continue;
+        const url = `${prefix}${file}`;
+        if (seen.has(url)) continue;
+        seen.add(url);
+        results.push({
+          id: `asset_${file}`,
+          url,
+          title: file.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
+          alt: file.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " "),
+        });
+      }
+    } catch {}
+  }
+
+  return res.json({ items: results });
+});
+
 // Live Hosting Infrastructure & Expiration Stats Endpoint (Full Admin Only)
 app.get("/api/admin/hosting-stats", requireAdminRole("full"), async (req, res) => {
   try {
@@ -940,6 +1063,7 @@ const buildDynamicSitemapXml = (): string => {
     { path: "/pricing/publishing", freq: "monthly", prio: "0.75" },
     { path: "/faq", freq: "monthly", prio: "0.8" },
     { path: "/contact", freq: "monthly", prio: "0.85" },
+    { path: "/sitemap", freq: "monthly", prio: "0.5" },
     { path: "/privacy-policy", freq: "yearly", prio: "0.3" },
     { path: "/terms-of-service", freq: "yearly", prio: "0.3" },
   ];
@@ -982,16 +1106,18 @@ const buildDynamicSitemapXml = (): string => {
     }
   }
 
-  const activeBlogs = Array.isArray(cmsContent.blogs) ? cmsContent.blogs : [];
+  const activeBlogs = (Array.isArray(cmsContent.blogs) ? cmsContent.blogs : []).filter(
+    (b: any) => b?.status !== "draft"
+  );
   if (activeBlogs.length > 0) {
     if (!isExcluded("/blog")) {
-      urls.push({ loc: `${domain}/blog`, changefreq: "daily", prio: "0.85" });
+      urls.push({ loc: `${domain}/blog`, changefreq: "daily", priority: "0.85" });
     }
     for (const b of activeBlogs) {
       if (!b?.slug) continue;
       const bPath = `/blog/${b.slug}`;
       if (!isExcluded(bPath, b.noindex)) {
-        urls.push({ loc: `${domain}${bPath}`, changefreq: "monthly", prio: "0.8" });
+        urls.push({ loc: `${domain}${bPath}`, changefreq: "monthly", priority: "0.8" });
       }
     }
   }
@@ -1002,7 +1128,7 @@ const buildDynamicSitemapXml = (): string => {
     const cpSlug = String(cp.slug).replace(/^\/+|\/+$/g, "");
     const cpPath = `/${cpSlug}`;
     if (!isExcluded(cpPath, cp.noindex)) {
-      urls.push({ loc: `${domain}${cpPath}`, changefreq: "monthly", prio: "0.75" });
+      urls.push({ loc: `${domain}${cpPath}`, changefreq: "monthly", priority: "0.75" });
     }
   }
 

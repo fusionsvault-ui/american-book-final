@@ -10,6 +10,20 @@ export interface ServiceExample {
   desc: string;
 }
 
+export interface CustomFieldPair {
+  key: string;
+  value: string;
+}
+
+export interface MediaItem {
+  id: string;
+  url: string;
+  title: string;
+  alt: string;
+  caption?: string;
+  uploadedAt?: string;
+}
+
 export interface ServiceItem {
   slug: string;
   title: string;
@@ -20,8 +34,11 @@ export interface ServiceItem {
   metaTitle?: string;
   metaDesc?: string;
   focusKeywords?: string;
+  schemaType?: string;
   schemaMarkup?: string;
   noindex?: boolean;
+  tags?: string[];
+  customFields?: CustomFieldPair[];
   gallery: string[];
   description: string;
   benefits: string[];
@@ -74,6 +91,7 @@ export interface BlogPostItem {
   id?: string;
   slug: string;
   title: string;
+  status?: "published" | "draft";
   category: string;
   excerpt: string;
   content: string;
@@ -86,9 +104,11 @@ export interface BlogPostItem {
   metaTitle?: string;
   metaDesc?: string;
   focusKeywords?: string;
+  schemaType?: string;
   schemaMarkup?: string;
   noindex?: boolean;
   tags?: string[];
+  customFields?: CustomFieldPair[];
 }
 
 export interface CustomPageItem {
@@ -100,11 +120,16 @@ export interface CustomPageItem {
   heroSubheadline?: string;
   content: string;
   excerpt?: string;
+  featuredImg?: string;
+  featuredImgAlt?: string;
   metaTitle?: string;
   metaDesc?: string;
   focusKeywords?: string;
+  schemaType?: string;
   schemaMarkup?: string;
   noindex?: boolean;
+  tags?: string[];
+  customFields?: CustomFieldPair[];
   showInHeaderNav?: boolean;
   showInFooter?: boolean;
   createdAt?: string;

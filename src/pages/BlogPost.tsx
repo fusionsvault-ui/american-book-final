@@ -26,7 +26,7 @@ import {
 
 export const BlogPost: React.FC = () => {
   const { data: cms } = useCMS();
-  const allPosts = cms.blogs || [];
+  const allPosts = (cms.blogs || []).filter((p) => p.status !== "draft");
 
   const [match, params] = useRoute<{ slug: string }>("/blog/:slug");
   const [quoteModalOpen, setQuoteModalOpen] = useState(false);

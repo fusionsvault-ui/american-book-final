@@ -104,6 +104,7 @@ export const Footer: React.FC = () => {
                 { label: "FAQ", href: "/faq" },
                 { label: "Pricing & Packages", href: "/pricing" },
                 { label: "Contact Us & Consultation", href: "/contact" },
+                { label: "Sitemap", href: "/sitemap" },
               ].map((item) => (
                 <li key={item.label}>
                   <Link
